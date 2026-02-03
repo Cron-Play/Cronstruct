@@ -16,8 +16,7 @@ interface TenantAuthContextType {
   tenant: Tenant | null;
   token: string | null;
   isLoading: boolean;
-  login: (referenceCode: string, email: string) => Promise<{ success: boolean; message: string }>;
-  verifyOtp: (referenceCode: string, email: string, otp: string) => Promise<{ success: boolean; message?: string }>;
+  login: (referenceCode: string, password: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
   refreshTenant: () => Promise<void>;
 }
@@ -54,13 +53,13 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
     }
   };
 
-  const login = async (referenceCode: string, email: string): Promise<{ success: boolean; message: string }> => {
-    console.log('Tenant login attempt:', { referenceCode, email });
+  const login = async (referenceCode: string, password: string): Promise<{ success: boolean; message?: string }> => {
+    console.log('Tenant login attempt:', { referenceCode });
     
     const { api } = await import('@/utils/errorLogger');
-    const result = await api.post<{ success: boolean; message: string }>(
+    const result = await api.post<{ token: string; tenant: Tenant }>(
       '/api/auth/tenant/login',
-      { referenceCode, email }
+      { referenceCode, password }
     );
     
     if (result.error) {
@@ -71,27 +70,7 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
       };
     }
     
-    return result.data || { success: false, message: 'Unknown error occurred' };
-  };
-
-  const verifyOtp = async (referenceCode: string, email: string, otp: string): Promise<{ success: boolean; message?: string }> => {
-    console.log('Verifying OTP:', { referenceCode, email, otp });
-    
-    const { api } = await import('@/utils/errorLogger');
-    const result = await api.post<{ user: Tenant; token: string }>(
-      '/api/auth/tenant/verify-otp',
-      { referenceCode, email, otp }
-    );
-    
-    if (result.error) {
-      console.error('OTP verification failed:', result.error);
-      return {
-        success: false,
-        message: result.error
-      };
-    }
-    
-    if (!result.data?.user || !result.data?.token) {
+    if (!result.data?.tenant || !result.data?.token) {
       return {
         success: false,
         message: 'Invalid response from server'
@@ -100,12 +79,12 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
     
     try {
       await SecureStore.setItemAsync('tenant_token', result.data.token);
-      await SecureStore.setItemAsync('tenant_data', JSON.stringify(result.data.user));
+      await SecureStore.setItemAsync('tenant_data', JSON.stringify(result.data.tenant));
       
       setToken(result.data.token);
-      setTenant(result.data.user);
+      setTenant(result.data.tenant);
       
-      console.log('OTP verified successfully, tenant logged in');
+      console.log('Login successful, tenant authenticated');
       return { success: true };
     } catch (error) {
       console.error('Error saving auth:', error);
@@ -162,7 +141,6 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
         token,
         isLoading,
         login,
-        verifyOtp,
         logout,
         refreshTenant,
       }}

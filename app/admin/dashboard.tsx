@@ -199,6 +199,13 @@ export default function AdminDashboardScreen() {
                 <IconSymbol ios_icon_name="chart.bar.doc.horizontal" android_material_icon_name="assessment" size={28} color={colors.primary} />
                 <Text style={styles.actionLabel}>Reports</Text>
               </TouchableOpacity>
+
+              {admin?.role === 'super_admin' && (
+                <TouchableOpacity style={styles.actionCard} onPress={() => router.push('/admin/users')}>
+                  <IconSymbol ios_icon_name="person.3" android_material_icon_name="group" size={28} color={colors.primary} />
+                  <Text style={styles.actionLabel}>Admin Users</Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
 

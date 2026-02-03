@@ -8,7 +8,7 @@ import { colors } from '@/styles/commonStyles';
 import { CustomModal } from '@/components/LoadingButton';
 
 export default function AdminLoginScreen() {
-  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
@@ -29,16 +29,16 @@ export default function AdminLoginScreen() {
   const handleLogin = async () => {
     console.log('[AdminLogin] Login button pressed');
     
-    if (!email.trim() || !password.trim()) {
-      showModal('Validation Error', 'Please enter both email and password');
+    if (!code.trim() || !password.trim()) {
+      showModal('Validation Error', 'Please enter both admin code and password');
       return;
     }
 
     setLoading(true);
-    console.log('[AdminLogin] Attempting login with email:', email);
+    console.log('[AdminLogin] Attempting login with code:', code);
 
     try {
-      const result = await login(email, password);
+      const result = await login(code.trim(), password.trim());
       
       if (result.success) {
         console.log('[AdminLogin] Login successful, navigating to dashboard');
@@ -65,15 +65,15 @@ export default function AdminLoginScreen() {
 
         <View style={styles.form}>
           <View style={styles.inputContainer}>
-            <Text style={styles.label}>Email</Text>
+            <Text style={styles.label}>Admin Code</Text>
             <TextInput
               style={styles.input}
-              placeholder="admin@cronstruct.com"
+              placeholder="Enter admin code (e.g., Cron01)"
               placeholderTextColor={colors.textSecondary}
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
+              value={code}
+              onChangeText={setCode}
+              autoCapitalize="characters"
+              autoCorrect={false}
               editable={!loading}
             />
           </View>

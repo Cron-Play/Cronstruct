@@ -5,17 +5,17 @@ import { Platform } from 'react-native';
 
 export interface AdminUser {
   id: string;
+  code: string;
   name: string;
-  email: string;
+  email?: string;
   role: string;
-  image?: string;
 }
 
 interface AdminAuthContextType {
   admin: AdminUser | null;
   token: string | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<{ success: boolean; message?: string }>;
+  login: (code: string, password: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
   refreshAdmin: () => Promise<void>;
 }
@@ -59,15 +59,14 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const login = async (email: string, password: string): Promise<{ success: boolean; message?: string }> => {
-    console.log('[AdminAuth] Login attempt:', { email });
+  const login = async (code: string, password: string): Promise<{ success: boolean; message?: string }> => {
+    console.log('[AdminAuth] Login attempt:', { code });
     
     const { api } = await import('@/utils/errorLogger');
     
-    // Use Better Auth endpoint for admin login
-    const result = await api.post<{ user: AdminUser; token: string }>(
-      '/api/auth/sign-in/email',
-      { email, password }
+    const result = await api.post<{ token: string; admin: AdminUser }>(
+      '/api/auth/admin/login',
+      { code, password }
     );
     
     if (result.error) {
@@ -78,32 +77,24 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       };
     }
     
-    if (!result.data?.user || !result.data?.token) {
+    if (!result.data?.admin || !result.data?.token) {
       return {
         success: false,
         message: 'Invalid response from server'
-      };
-    }
-
-    // Verify user has admin role
-    if (result.data.user.role !== 'admin') {
-      return {
-        success: false,
-        message: 'Access denied. Admin privileges required.'
       };
     }
     
     try {
       if (Platform.OS === 'web') {
         localStorage.setItem('admin_token', result.data.token);
-        localStorage.setItem('admin_data', JSON.stringify(result.data.user));
+        localStorage.setItem('admin_data', JSON.stringify(result.data.admin));
       } else {
         await SecureStore.setItemAsync('admin_token', result.data.token);
-        await SecureStore.setItemAsync('admin_data', JSON.stringify(result.data.user));
+        await SecureStore.setItemAsync('admin_data', JSON.stringify(result.data.admin));
       }
       
       setToken(result.data.token);
-      setAdmin(result.data.user);
+      setAdmin(result.data.admin);
       
       console.log('[AdminAuth] Login successful');
       return { success: true };
@@ -141,7 +132,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     console.log('[AdminAuth] Refreshing admin data');
     
     const { authenticatedApi } = await import('@/utils/errorLogger');
-    const result = await authenticatedApi.get<AdminUser>('/api/auth/get-session', token);
+    const result = await authenticatedApi.get<AdminUser>('/api/auth/admin/me', token);
     
     if (result.error) {
       console.error('[AdminAuth] Failed to refresh admin data:', result.error);
