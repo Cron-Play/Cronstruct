@@ -13,6 +13,7 @@ export const tenants = pgTable('tenants', {
   propertyUnit: text('property_unit'),
   propertyId: uuid('property_id').references(() => properties.id, { onDelete: 'set null' }),
   unitId: uuid('unit_id').references(() => units.id, { onDelete: 'set null' }),
+  passwordHash: text('password_hash').notNull().default(''), // For tenant login
   status: text('status', { enum: ['active', 'suspended', 'terminated'] }).default('active').notNull(),
   isActive: boolean('is_active').default(true).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -184,4 +185,25 @@ export const auditLog = pgTable('audit_log', {
   index('idx_entity_type').on(table.entityType),
   index('idx_action').on(table.action),
   index('idx_audit_created_at').on(table.createdAt),
+]);
+
+/**
+ * Admins table - Admin staff accounts for CronStruct
+ */
+export const admins = pgTable('admins', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  code: text('code').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  role: text('role', { enum: ['super_admin', 'finance', 'property', 'read_only'] }).notNull(),
+  email: text('email').unique(),
+  name: text('name').notNull(),
+  isActive: boolean('is_active').default(true).notNull(),
+  lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (table) => [
+  index('idx_admin_code').on(table.code),
+  index('idx_admin_email').on(table.email),
+  index('idx_admin_role').on(table.role),
+  index('idx_admin_is_active').on(table.isActive),
 ]);
