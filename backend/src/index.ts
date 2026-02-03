@@ -1,18 +1,28 @@
 import { createApplication } from "@specific-dev/framework";
-import * as schema from './db/schema.js';
+import * as appSchema from './db/schema.js';
+import * as authSchema from './db/auth-schema.js';
+import * as tenantRoutes from './routes/tenant.js';
+import * as adminRoutes from './routes/admin.js';
 
-// Import route registration functions
-// import { registerUserRoutes } from './routes/users.js';
+// Combine schemas for full database type support
+const schema = { ...appSchema, ...authSchema };
 
-// Create application with schema for full database type support
+// Create application
 export const app = await createApplication(schema);
 
 // Export App type for use in route files
 export type App = typeof app;
 
-// Register routes - add your route modules here
+// Enable Better Auth for admin authentication
+app.withAuth();
+
+// Enable storage for file uploads (proof of residence documents, PDFs)
+app.withStorage();
+
+// Register route modules
 // IMPORTANT: Always use registration functions to avoid circular dependency issues
-// registerUserRoutes(app);
+tenantRoutes.register(app, app.fastify);
+adminRoutes.register(app, app.fastify);
 
 await app.run();
-app.logger.info('Application running');
+app.logger.info('CronStruct Backend API running');
