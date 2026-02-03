@@ -3,29 +3,7 @@ import { eq, and, desc, asc } from 'drizzle-orm';
 import * as schema from '../db/schema.js';
 import type { App } from '../index.js';
 import { randomBytes } from 'crypto';
-
-/**
- * Middleware to require admin authentication via Better Auth
- */
-async function requireAdminAuth(app: App, request: FastifyRequest, reply: FastifyReply) {
-  const requireAuth = app.requireAuth();
-  const session = await requireAuth(request, reply);
-
-  if (!session) {
-    app.logger.warn({ path: request.url }, 'Admin authentication failed');
-    return null;
-  }
-
-  // TODO: Extend this with proper role-based access control
-  // For now, any authenticated user via Better Auth is considered admin
-  // In production, you should:
-  // 1. Add a roles table linked to Better Auth users
-  // 2. Check if user has 'admin' role
-  // 3. Return null and 403 if not admin
-
-  app.logger.debug({ userId: session.user.id, email: session.user.email }, 'Admin auth verified');
-  return session;
-}
+import { requireAdminAuth, logAuditAction, getRequestMetadata } from '../utils/admin-auth.js';
 
 export function register(app: App, fastify: FastifyInstance) {
   /**
@@ -59,7 +37,7 @@ export function register(app: App, fastify: FastifyInstance) {
       // Generate unique reference code
       const referenceCode = generateReferenceCode();
 
-      const [tenant] = await app.db.insert(schema.tenants).values({
+      const tenantResult = await app.db.insert(schema.tenants).values({
         email,
         name,
         phoneNumber: phoneNumber || null,
@@ -67,6 +45,7 @@ export function register(app: App, fastify: FastifyInstance) {
         referenceCode,
         isActive: true,
       }).returning();
+      const tenant = tenantResult[0];
 
       app.logger.info(
         {
@@ -235,10 +214,11 @@ export function register(app: App, fastify: FastifyInstance) {
         return;
       }
 
-      const [updated] = await app.db.update(schema.tenants)
+      const updatedResult = await app.db.update(schema.tenants)
         .set(updateData)
         .where(eq(schema.tenants.id, id))
         .returning();
+      const updated = updatedResult[0];
 
       if (!updated) {
         app.logger.warn({ tenantId: id }, 'Tenant not found for update');
@@ -285,10 +265,11 @@ export function register(app: App, fastify: FastifyInstance) {
     if (!session) return;
 
     try {
-      const [updated] = await app.db.update(schema.tenants)
+      const updatedResult = await app.db.update(schema.tenants)
         .set({ isActive: false, updatedAt: new Date() })
         .where(eq(schema.tenants.id, id))
         .returning();
+      const updated = updatedResult[0];
 
       if (!updated) {
         app.logger.warn({ tenantId: id }, 'Tenant not found for deactivation');
@@ -308,168 +289,9 @@ export function register(app: App, fastify: FastifyInstance) {
     }
   });
 
-  /**
-   * POST /api/admin/leases
-   * Create a lease for a tenant
-   */
-  fastify.post('/api/admin/leases', async (
-    request: FastifyRequest,
-    reply: FastifyReply
-  ): Promise<any | void> => {
-    app.logger.info({ path: request.url, body: request.body }, 'Create lease request');
-
-    const session = await requireAdminAuth(app, request, reply);
-    if (!session) return;
-
-    try {
-      const { tenantId, propertyAddress, startDate, endDate, monthlyRent, status, pdfUrl } = request.body as {
-        tenantId: string;
-        propertyAddress: string;
-        startDate: string;
-        endDate: string;
-        monthlyRent: number;
-        status?: string;
-        pdfUrl?: string;
-      };
-
-      // Validate required fields
-      if (!tenantId || !propertyAddress || !startDate || !endDate || !monthlyRent) {
-        app.logger.warn({ body: request.body }, 'Missing required fields for lease creation');
-        reply.status(400).send({ error: 'Missing required fields' });
-        return;
-      }
-
-      // Verify tenant exists
-      const tenant = await app.db.query.tenants.findFirst({
-        where: eq(schema.tenants.id, tenantId),
-      });
-
-      if (!tenant) {
-        app.logger.warn({ tenantId }, 'Tenant not found for lease creation');
-        reply.status(404).send({ error: 'Tenant not found' });
-        return;
-      }
-
-      const [lease] = await app.db.insert(schema.leases).values({
-        tenantId,
-        propertyAddress,
-        startDate: new Date(startDate),
-        endDate: new Date(endDate),
-        monthlyRent: monthlyRent.toString(),
-        status: (status as 'active' | 'expired' | 'terminated') || 'active',
-        pdfUrl: pdfUrl || null,
-      }).returning();
-
-      app.logger.info(
-        {
-          leaseId: lease.id,
-          tenantId: lease.tenantId,
-          status: lease.status,
-        },
-        'Lease created successfully'
-      );
-
-      return {
-        id: lease.id,
-        tenantId: lease.tenantId,
-        propertyAddress: lease.propertyAddress,
-        startDate: lease.startDate,
-        endDate: lease.endDate,
-        monthlyRent: parseFloat(lease.monthlyRent),
-        status: lease.status,
-        pdfUrl: lease.pdfUrl,
-        createdAt: lease.createdAt,
-      };
-    } catch (error) {
-      app.logger.error(
-        { err: error, body: request.body },
-        'Failed to create lease'
-      );
-      throw error;
-    }
-  });
-
-  /**
-   * POST /api/admin/invoices
-   * Create an invoice for a tenant
-   */
-  fastify.post('/api/admin/invoices', async (
-    request: FastifyRequest,
-    reply: FastifyReply
-  ): Promise<any | void> => {
-    app.logger.info({ path: request.url, body: request.body }, 'Create invoice request');
-
-    const session = await requireAdminAuth(app, request, reply);
-    if (!session) return;
-
-    try {
-      const { tenantId, invoiceNumber, amount, dueDate, description, status, pdfUrl } = request.body as {
-        tenantId: string;
-        invoiceNumber: string;
-        amount: number;
-        dueDate: string;
-        description?: string;
-        status?: string;
-        pdfUrl?: string;
-      };
-
-      // Validate required fields
-      if (!tenantId || !invoiceNumber || !amount || !dueDate) {
-        app.logger.warn({ body: request.body }, 'Missing required fields for invoice creation');
-        reply.status(400).send({ error: 'Missing required fields' });
-        return;
-      }
-
-      // Verify tenant exists
-      const tenant = await app.db.query.tenants.findFirst({
-        where: eq(schema.tenants.id, tenantId),
-      });
-
-      if (!tenant) {
-        app.logger.warn({ tenantId }, 'Tenant not found for invoice creation');
-        reply.status(404).send({ error: 'Tenant not found' });
-        return;
-      }
-
-      const [invoice] = await app.db.insert(schema.invoices).values({
-        tenantId,
-        invoiceNumber,
-        amount: amount.toString(),
-        dueDate: new Date(dueDate),
-        description: description || null,
-        status: (status as 'paid' | 'outstanding' | 'overdue') || 'outstanding',
-        pdfUrl: pdfUrl || null,
-      }).returning();
-
-      app.logger.info(
-        {
-          invoiceId: invoice.id,
-          tenantId: invoice.tenantId,
-          invoiceNumber: invoice.invoiceNumber,
-          amount: invoice.amount,
-        },
-        'Invoice created successfully'
-      );
-
-      return {
-        id: invoice.id,
-        tenantId: invoice.tenantId,
-        invoiceNumber: invoice.invoiceNumber,
-        amount: parseFloat(invoice.amount),
-        dueDate: invoice.dueDate,
-        status: invoice.status,
-        description: invoice.description,
-        pdfUrl: invoice.pdfUrl,
-        createdAt: invoice.createdAt,
-      };
-    } catch (error) {
-      app.logger.error(
-        { err: error, body: request.body },
-        'Failed to create invoice'
-      );
-      throw error;
-    }
-  });
+  // Note: Lease and invoice management endpoints are handled in dedicated routes:
+  // - /src/routes/admin-leases.ts for lease operations
+  // - /src/routes/admin-invoices.ts for invoice operations
 
   /**
    * PATCH /api/admin/proof-of-residence/:id
@@ -506,7 +328,7 @@ export function register(app: App, fastify: FastifyInstance) {
         return;
       }
 
-      const [updated] = await app.db.update(schema.proofOfResidence)
+      const updatedResult = await app.db.update(schema.proofOfResidence)
         .set({
           status,
           rejectionReason: status === 'rejected' ? rejectionReason : null,
@@ -514,6 +336,7 @@ export function register(app: App, fastify: FastifyInstance) {
         })
         .where(eq(schema.proofOfResidence.id, id))
         .returning();
+      const updated = updatedResult[0];
 
       if (!updated) {
         app.logger.warn({ proofId: id }, 'Proof of residence not found');
