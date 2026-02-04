@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import { useAdminAuth } from '@/contexts/AdminAuthContext';
 import { colors } from '@/styles/commonStyles';
 import { CustomModal } from '@/components/LoadingButton';
+import { IconSymbol } from '@/components/IconSymbol';
 
 export default function AdminLoginScreen() {
   const [code, setCode] = useState('');
@@ -55,10 +56,39 @@ export default function AdminLoginScreen() {
     }
   };
 
+  const navigateToTenantLogin = () => {
+    console.log('User tapped Tenant Login button');
+    router.push('/login');
+  };
+
   return (
     <SafeAreaView style={styles.container}>
+      {/* Tenant Login Button - Top Right */}
+      <View style={styles.topBar}>
+        <TouchableOpacity
+          style={styles.tenantButton}
+          onPress={navigateToTenantLogin}
+        >
+          <IconSymbol
+            ios_icon_name="person.circle"
+            android_material_icon_name="account-circle"
+            size={20}
+            color={colors.primary}
+          />
+          <Text style={styles.tenantButtonText}>Tenant Login</Text>
+        </TouchableOpacity>
+      </View>
+
       <View style={styles.content}>
         <View style={styles.header}>
+          <View style={styles.logoContainer}>
+            <IconSymbol
+              ios_icon_name="building.2"
+              android_material_icon_name="apartment"
+              size={64}
+              color={colors.primary}
+            />
+          </View>
           <Text style={styles.title}>CronStruct Admin</Text>
           <Text style={styles.subtitle}>Management Platform</Text>
         </View>
@@ -126,6 +156,29 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: 24,
+    paddingTop: Platform.OS === 'android' ? 16 : 8,
+    paddingBottom: 8,
+  },
+  tenantButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 8,
+  },
+  tenantButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.primary,
+  },
   content: {
     flex: 1,
     justifyContent: 'center',
@@ -137,6 +190,15 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     marginBottom: 48,
+  },
+  logoContainer: {
+    width: 100,
+    height: 100,
+    borderRadius: 20,
+    backgroundColor: colors.highlight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
   },
   title: {
     fontSize: 32,

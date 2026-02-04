@@ -57,8 +57,29 @@ export default function LoginScreen() {
     }
   };
 
+  const navigateToAdminLogin = () => {
+    console.log('User tapped Admin Login button');
+    router.push('/admin/login');
+  };
+
   return (
     <SafeAreaView style={styles.safeArea}>
+      {/* Admin Login Button - Top Right */}
+      <View style={styles.topBar}>
+        <TouchableOpacity
+          style={styles.adminButton}
+          onPress={navigateToAdminLogin}
+        >
+          <IconSymbol
+            ios_icon_name="person.badge.key"
+            android_material_icon_name="admin-panel-settings"
+            size={20}
+            color={colors.primary}
+          />
+          <Text style={styles.adminButtonText}>Admin Login</Text>
+        </TouchableOpacity>
+      </View>
+
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.container}
@@ -147,13 +168,36 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    paddingHorizontal: 24,
+    paddingTop: Platform.OS === 'android' ? 16 : 8,
+    paddingBottom: 8,
+  },
+  adminButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.card,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 8,
+  },
+  adminButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.primary,
+  },
   container: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
     paddingHorizontal: 24,
-    paddingTop: 40,
+    paddingTop: 20,
     paddingBottom: 24,
   },
   header: {
@@ -216,7 +260,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
   },
-
   footer: {
     alignItems: 'center',
     marginTop: 'auto',
