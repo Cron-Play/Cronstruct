@@ -13,6 +13,7 @@ export const colors = {
   border: '#38383A',
   text: '#FFFFFF',
   textSecondary: '#8E8E93',
+  highlight: 'rgba(0, 122, 255, 0.15)',
   tabBarBackground: 'rgba(28, 28, 30, 0.95)',
   tabBarBorder: 'rgba(56, 56, 58, 0.5)',
 };

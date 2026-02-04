@@ -364,3 +364,238 @@ export const setupErrorLogging = () => {
 if (__DEV__) {
   setupErrorLogging();
 }
+
+// ============================================
+// API HELPER FUNCTIONS
+// ============================================
+
+const BACKEND_URL = Constants.expoConfig?.extra?.backendUrl || 'http://localhost:3000';
+
+interface ApiResponse<T> {
+  data?: T;
+  error?: string;
+  status?: number;
+}
+
+/**
+ * Generic API GET request
+ */
+export async function apiGet<T>(endpoint: string): Promise<ApiResponse<T>> {
+  try {
+    console.log(`[API] GET ${endpoint}`);
+    const response = await fetch(`${BACKEND_URL}${endpoint}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error(`[API] GET ${endpoint} failed:`, response.status, data);
+      return {
+        error: data.message || data.error || 'Request failed',
+        status: response.status,
+      };
+    }
+
+    console.log(`[API] GET ${endpoint} success`);
+    return { data, status: response.status };
+  } catch (error: any) {
+    console.error(`[API] GET ${endpoint} error:`, error);
+    return {
+      error: error.message || 'Network error',
+      status: 0,
+    };
+  }
+}
+
+/**
+ * Generic API POST request
+ */
+export async function apiPost<T>(endpoint: string, body: any): Promise<ApiResponse<T>> {
+  try {
+    console.log(`[API] POST ${endpoint}`, body);
+    const response = await fetch(`${BACKEND_URL}${endpoint}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error(`[API] POST ${endpoint} failed:`, response.status, data);
+      return {
+        error: data.message || data.error || 'Request failed',
+        status: response.status,
+      };
+    }
+
+    console.log(`[API] POST ${endpoint} success`);
+    return { data, status: response.status };
+  } catch (error: any) {
+    console.error(`[API] POST ${endpoint} error:`, error);
+    return {
+      error: error.message || 'Network error',
+      status: 0,
+    };
+  }
+}
+
+/**
+ * Authenticated API GET request
+ */
+export async function authenticatedGet<T>(endpoint: string, token: string): Promise<ApiResponse<T>> {
+  try {
+    console.log(`[API] Authenticated GET ${endpoint}`);
+    const response = await fetch(`${BACKEND_URL}${endpoint}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error(`[API] Authenticated GET ${endpoint} failed:`, response.status, data);
+      return {
+        error: data.message || data.error || 'Request failed',
+        status: response.status,
+      };
+    }
+
+    console.log(`[API] Authenticated GET ${endpoint} success`);
+    return { data, status: response.status };
+  } catch (error: any) {
+    console.error(`[API] Authenticated GET ${endpoint} error:`, error);
+    return {
+      error: error.message || 'Network error',
+      status: 0,
+    };
+  }
+}
+
+/**
+ * Authenticated API POST request
+ */
+export async function authenticatedPost<T>(endpoint: string, token: string, body: any): Promise<ApiResponse<T>> {
+  try {
+    console.log(`[API] Authenticated POST ${endpoint}`, body);
+    const response = await fetch(`${BACKEND_URL}${endpoint}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error(`[API] Authenticated POST ${endpoint} failed:`, response.status, data);
+      return {
+        error: data.message || data.error || 'Request failed',
+        status: response.status,
+      };
+    }
+
+    console.log(`[API] Authenticated POST ${endpoint} success`);
+    return { data, status: response.status };
+  } catch (error: any) {
+    console.error(`[API] Authenticated POST ${endpoint} error:`, error);
+    return {
+      error: error.message || 'Network error',
+      status: 0,
+    };
+  }
+}
+
+/**
+ * Authenticated API PUT request
+ */
+export async function authenticatedPut<T>(endpoint: string, token: string, body: any): Promise<ApiResponse<T>> {
+  try {
+    console.log(`[API] Authenticated PUT ${endpoint}`, body);
+    const response = await fetch(`${BACKEND_URL}${endpoint}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error(`[API] Authenticated PUT ${endpoint} failed:`, response.status, data);
+      return {
+        error: data.message || data.error || 'Request failed',
+        status: response.status,
+      };
+    }
+
+    console.log(`[API] Authenticated PUT ${endpoint} success`);
+    return { data, status: response.status };
+  } catch (error: any) {
+    console.error(`[API] Authenticated PUT ${endpoint} error:`, error);
+    return {
+      error: error.message || 'Network error',
+      status: 0,
+    };
+  }
+}
+
+/**
+ * Authenticated API DELETE request
+ */
+export async function authenticatedDelete<T>(endpoint: string, token: string): Promise<ApiResponse<T>> {
+  try {
+    console.log(`[API] Authenticated DELETE ${endpoint}`);
+    const response = await fetch(`${BACKEND_URL}${endpoint}`, {
+      method: 'DELETE',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error(`[API] Authenticated DELETE ${endpoint} failed:`, response.status, data);
+      return {
+        error: data.message || data.error || 'Request failed',
+        status: response.status,
+      };
+    }
+
+    console.log(`[API] Authenticated DELETE ${endpoint} success`);
+    return { data, status: response.status };
+  } catch (error: any) {
+    console.error(`[API] Authenticated DELETE ${endpoint} error:`, error);
+    return {
+      error: error.message || 'Network error',
+      status: 0,
+    };
+  }
+}
+
+// Export API object for backward compatibility
+export const api = {
+  get: apiGet,
+  post: apiPost,
+};
+
+export const authenticatedApi = {
+  get: authenticatedGet,
+  post: authenticatedPost,
+  put: authenticatedPut,
+  delete: authenticatedDelete,
+};
