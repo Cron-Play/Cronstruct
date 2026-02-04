@@ -50,7 +50,6 @@ function AdminNavigator() {
       <Stack.Screen name="invoices/index" />
       <Stack.Screen name="payments/index" />
       <Stack.Screen name="users/index" />
-      <Stack.Screen name="payments/index" />
       <Stack.Screen name="documents/index" />
       <Stack.Screen name="reports/index" />
     </Stack>
