@@ -16,12 +16,15 @@ function AdminNavigator() {
     const inAdminGroup = segments[0] === 'admin';
     const onLoginScreen = segments[1] === 'login';
 
-    console.log('[AdminNavigator] Auth state:', { admin: !!admin, inAdminGroup, onLoginScreen });
+    console.log('[AdminNavigator] Auth state:', { admin: !!admin, inAdminGroup, onLoginScreen, segments });
 
+    // Only redirect if not authenticated AND trying to access protected routes (not login)
     if (!admin && inAdminGroup && !onLoginScreen) {
       console.log('[AdminNavigator] Not authenticated, redirecting to login');
       router.replace('/admin/login');
-    } else if (admin && onLoginScreen) {
+    } 
+    // Only redirect to dashboard if authenticated AND on login screen
+    else if (admin && inAdminGroup && onLoginScreen) {
       console.log('[AdminNavigator] Already authenticated, redirecting to dashboard');
       router.replace('/admin/dashboard');
     }
@@ -45,6 +48,8 @@ function AdminNavigator() {
       <Stack.Screen name="tenants/[id]" />
       <Stack.Screen name="leases/index" />
       <Stack.Screen name="invoices/index" />
+      <Stack.Screen name="payments/index" />
+      <Stack.Screen name="users/index" />
       <Stack.Screen name="payments/index" />
       <Stack.Screen name="documents/index" />
       <Stack.Screen name="reports/index" />

@@ -58,7 +58,7 @@ export default function LoginScreen() {
   };
 
   const navigateToAdminLogin = () => {
-    console.log('User tapped Admin Login button');
+    console.log('User tapped Admin Login button - navigating to /admin/login');
     router.push('/admin/login');
   };
 
@@ -69,6 +69,7 @@ export default function LoginScreen() {
         <TouchableOpacity
           style={styles.adminButton}
           onPress={navigateToAdminLogin}
+          activeOpacity={0.7}
         >
           <IconSymbol
             ios_icon_name="person.badge.key"
