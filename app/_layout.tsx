@@ -24,7 +24,7 @@ import { colors } from "@/styles/commonStyles";
 SplashScreen.preventAutoHideAsync();
 
 export const unstable_settings = {
-  initialRouteName: "(tabs)", // Ensure any route can link back to `/`
+  initialRouteName: "index", // Ensure any route can link back to `/`
 };
 
 // Auth-aware navigation component
@@ -37,13 +37,31 @@ function RootNavigator() {
     if (isLoading) return;
 
     const inAuthGroup = segments[0] === 'login';
+    const inAdminGroup = segments[0] === 'admin';
+    const inTabsGroup = segments[0] === '(tabs)';
+    const onIndexScreen = segments.length === 0 || segments[0] === 'index';
 
-    if (!tenant && !inAuthGroup) {
-      // Redirect to login if not authenticated
+    console.log('[Navigation] Segments:', segments, 'Tenant:', !!tenant, 'Loading:', isLoading);
+
+    // Don't redirect if navigating to admin routes
+    if (inAdminGroup) {
+      console.log('[Navigation] Admin route detected, skipping tenant auth guard');
+      return;
+    }
+
+    // Don't redirect if on index/welcome screen
+    if (onIndexScreen) {
+      console.log('[Navigation] On index screen, no redirect needed');
+      return;
+    }
+
+    // Redirect to login if not authenticated and trying to access protected tenant routes
+    if (!tenant && inTabsGroup) {
       console.log('[Navigation] Not authenticated, redirecting to login');
       router.replace('/login');
-    } else if (tenant && inAuthGroup) {
-      // Redirect to app if authenticated
+    } 
+    // Redirect to app if authenticated and on login screen
+    else if (tenant && inAuthGroup) {
       console.log('[Navigation] Authenticated, redirecting to app');
       router.replace('/(tabs)/(home)/');
     }
@@ -61,9 +79,11 @@ function RootNavigator() {
   }
 
   return (
-    <Stack>
-      <Stack.Screen name="login" options={{ headerShown: false }} />
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="index" />
+      <Stack.Screen name="login" />
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="admin" />
     </Stack>
   );
 }

@@ -16,7 +16,12 @@ function AdminNavigator() {
     const inAdminGroup = segments[0] === 'admin';
     const onLoginScreen = segments[1] === 'login';
 
-    console.log('[AdminNavigator] Auth state:', { admin: !!admin, inAdminGroup, onLoginScreen, segments });
+    console.log('[AdminNavigator] Auth state:', { 
+      admin: !!admin, 
+      inAdminGroup, 
+      onLoginScreen, 
+      segments: segments.join('/') 
+    });
 
     // Only redirect if not authenticated AND trying to access protected routes (not login)
     if (!admin && inAdminGroup && !onLoginScreen) {

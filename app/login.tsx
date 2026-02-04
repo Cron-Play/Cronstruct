@@ -58,8 +58,14 @@ export default function LoginScreen() {
   };
 
   const navigateToAdminLogin = () => {
-    console.log('User tapped Admin Login button - navigating to /admin/login');
-    router.push('/admin/login');
+    console.log('[TenantLogin] User tapped Admin Login button');
+    console.log('[TenantLogin] Navigating to /admin/login');
+    try {
+      router.push('/admin/login');
+      console.log('[TenantLogin] Navigation command executed');
+    } catch (error) {
+      console.error('[TenantLogin] Navigation error:', error);
+    }
   };
 
   return (
@@ -73,7 +79,7 @@ export default function LoginScreen() {
         >
           <IconSymbol
             ios_icon_name="person.badge.key"
-            android_material_icon_name="admin-panel-settings"
+            android_material_icon_name="settings"
             size={20}
             color={colors.primary}
           />
