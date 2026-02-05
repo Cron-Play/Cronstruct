@@ -51,7 +51,7 @@ export function register(app: App, fastify: FastifyInstance) {
       const { ipAddress, userAgent } = getRequestMetadata(request);
       await logAuditAction(
         app,
-        session.user.id,
+        session.id,
         'create',
         'unit',
         unit.id,
@@ -123,7 +123,7 @@ export function register(app: App, fastify: FastifyInstance) {
       const { ipAddress, userAgent } = getRequestMetadata(request);
       await logAuditAction(
         app,
-        session.user.id,
+        session.id,
         'update',
         'unit',
         id,
@@ -184,7 +184,7 @@ export function register(app: App, fastify: FastifyInstance) {
       const deleted = deletedResult[0];
 
       const { ipAddress, userAgent } = getRequestMetadata(request);
-      await logAuditAction(app, session.user.id, 'delete', 'unit', id, {}, ipAddress, userAgent);
+      await logAuditAction(app, session.id, 'delete', 'unit', id, {}, ipAddress, userAgent);
 
       app.logger.info({ unitId: id }, 'Unit deleted successfully');
       return { success: true };

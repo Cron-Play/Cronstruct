@@ -105,7 +105,7 @@ export function register(app: App, fastify: FastifyInstance) {
       const { ipAddress, userAgent } = getRequestMetadata(request);
       await logAuditAction(
         app,
-        session.user.id,
+        session.id,
         'create',
         'notification',
         notification.id,
@@ -187,7 +187,7 @@ export function register(app: App, fastify: FastifyInstance) {
       const { ipAddress, userAgent } = getRequestMetadata(request);
       await logAuditAction(
         app,
-        session.user.id,
+        session.id,
         'create',
         'notifications_broadcast',
         `broadcast-${Date.now()}`,
@@ -279,7 +279,7 @@ export function register(app: App, fastify: FastifyInstance) {
       const { ipAddress, userAgent } = getRequestMetadata(request);
       await logAuditAction(
         app,
-        session.user.id,
+        session.id,
         'create',
         'reminders',
         `reminder-${reminderType}-${Date.now()}`,

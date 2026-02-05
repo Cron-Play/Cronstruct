@@ -28,6 +28,7 @@ export async function seedDefaultAdmin(app: App) {
       role: 'super_admin',
       name: 'CronStruct Admin',
       email: 'admin@cronstruct.local',
+      isActive: true,
     });
 
     app.logger.info('Default super admin seeded successfully');

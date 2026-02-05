@@ -136,7 +136,7 @@ export function register(app: App, fastify: FastifyInstance) {
       const { ipAddress, userAgent } = getRequestMetadata(request);
       await logAuditAction(
         app,
-        session.user.id,
+        session.id,
         'create',
         'invoice',
         invoice.id,
@@ -217,7 +217,7 @@ export function register(app: App, fastify: FastifyInstance) {
       const { ipAddress, userAgent } = getRequestMetadata(request);
       await logAuditAction(
         app,
-        session.user.id,
+        session.id,
         'create',
         'invoices_bulk',
         `bulk-${month}-${year}`,
@@ -300,7 +300,7 @@ export function register(app: App, fastify: FastifyInstance) {
       const { ipAddress, userAgent } = getRequestMetadata(request);
       await logAuditAction(
         app,
-        session.user.id,
+        session.id,
         'update',
         'invoice',
         id,
@@ -363,7 +363,7 @@ export function register(app: App, fastify: FastifyInstance) {
       const { ipAddress, userAgent } = getRequestMetadata(request);
       await logAuditAction(
         app,
-        session.user.id,
+        session.id,
         'update',
         'invoice',
         id,
@@ -419,7 +419,7 @@ export function register(app: App, fastify: FastifyInstance) {
         .returning();
 
       const { ipAddress, userAgent } = getRequestMetadata(request);
-      await logAuditAction(app, session.user.id, 'delete', 'invoice', id, {}, ipAddress, userAgent);
+      await logAuditAction(app, session.id, 'delete', 'invoice', id, {}, ipAddress, userAgent);
 
       app.logger.info({ invoiceId: id }, 'Invoice deleted successfully');
       return { success: true };

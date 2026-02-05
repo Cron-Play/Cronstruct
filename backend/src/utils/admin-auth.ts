@@ -1,24 +1,34 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import type { App } from '../index.js';
+import { eq } from 'drizzle-orm';
+import * as schema from '../db/schema.js';
 
 /**
  * Admin authentication middleware
- * Verifies user is authenticated and has admin role
+ * Verifies user has an active admin session
  */
 export async function requireAdminAuth(app: App, request: FastifyRequest, reply: FastifyReply) {
-  const requireAuth = app.requireAuth();
-  const session = await requireAuth(request, reply);
+  const adminId = request.session.adminId;
 
-  if (!session) {
+  if (!adminId) {
     app.logger.warn({ path: request.url }, 'Admin authentication failed: no session');
+    reply.status(401).send({ error: 'Not authenticated' });
     return null;
   }
 
-  // Check if user has admin role
-  // Note: This requires the user to have role='admin' in the Better Auth user table
-  // For now, we'll trust the session but this should be extended to check the user's role
-  app.logger.debug({ userId: session.user.id, email: session.user.email }, 'Admin auth verified');
-  return session;
+  // Fetch admin from database to verify they still exist and are active
+  const admin = await app.db.query.admins.findFirst({
+    where: eq(schema.admins.id, adminId),
+  });
+
+  if (!admin || !admin.isActive) {
+    app.logger.warn({ adminId, path: request.url }, 'Admin authentication failed: admin not found or inactive');
+    reply.status(401).send({ error: 'Not authenticated' });
+    return null;
+  }
+
+  app.logger.debug({ adminId: admin.id, code: admin.code, role: admin.role }, 'Admin auth verified');
+  return admin;
 }
 
 /**

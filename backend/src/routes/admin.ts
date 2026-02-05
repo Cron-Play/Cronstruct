@@ -4,6 +4,8 @@ import * as schema from '../db/schema.js';
 import type { App } from '../index.js';
 import { randomBytes } from 'crypto';
 import { requireAdminAuth, logAuditAction, getRequestMetadata } from '../utils/admin-auth.js';
+import { hashPassword } from '../utils/password.js';
+import { generateSecurePassword } from '../utils/generate-password.js';
 
 export function register(app: App, fastify: FastifyInstance) {
   /**
@@ -37,13 +39,19 @@ export function register(app: App, fastify: FastifyInstance) {
       // Generate unique reference code
       const referenceCode = generateReferenceCode();
 
+      // Generate secure password
+      const plainPassword = generateSecurePassword(10);
+      const passwordHash = await hashPassword(plainPassword);
+
       const tenantResult = await app.db.insert(schema.tenants).values({
         email,
         name,
         phoneNumber: phoneNumber || null,
         propertyUnit: propertyUnit || null,
         referenceCode,
+        passwordHash,
         isActive: true,
+        status: 'active',
       }).returning();
       const tenant = tenantResult[0];
 
@@ -57,14 +65,21 @@ export function register(app: App, fastify: FastifyInstance) {
       );
 
       return {
-        id: tenant.id,
-        email: tenant.email,
-        name: tenant.name,
-        referenceCode: tenant.referenceCode,
-        phoneNumber: tenant.phoneNumber,
-        propertyUnit: tenant.propertyUnit,
-        isActive: tenant.isActive,
-        createdAt: tenant.createdAt,
+        success: true,
+        tenant: {
+          id: tenant.id,
+          email: tenant.email,
+          name: tenant.name,
+          referenceCode: tenant.referenceCode,
+          phoneNumber: tenant.phoneNumber,
+          propertyUnit: tenant.propertyUnit,
+          isActive: tenant.isActive,
+          createdAt: tenant.createdAt,
+        },
+        credentials: {
+          referenceCode: tenant.referenceCode,
+          password: plainPassword,
+        },
       };
     } catch (error) {
       app.logger.error(
