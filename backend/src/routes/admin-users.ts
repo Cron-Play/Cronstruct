@@ -9,7 +9,7 @@ import { hashPassword } from '../utils/password.js';
  * Verify admin has super_admin role
  */
 async function requireSuperAdmin(app: App, request: FastifyRequest, reply: FastifyReply) {
-  const adminId = (request.session as any)?.adminId;
+  const adminId = request.session.adminId;
   if (!adminId) {
     reply.status(401).send({ error: 'Not authenticated' });
     return null;
@@ -74,13 +74,14 @@ export function register(app: App, fastify: FastifyInstance) {
       // Hash password
       const passwordHash = await hashPassword(password);
 
-      const [admin] = await app.db.insert(schema.admins).values({
+      const adminResult = await app.db.insert(schema.admins).values({
         code,
         passwordHash,
         role: role as 'super_admin' | 'finance' | 'property' | 'read_only',
         email: email || null,
         name,
       }).returning();
+      const admin = adminResult[0];
 
       const { ipAddress, userAgent } = getRequestMetadata(request);
       await logAuditAction(
@@ -196,10 +197,11 @@ export function register(app: App, fastify: FastifyInstance) {
         return;
       }
 
-      const [updated] = await app.db.update(schema.admins)
+      const updatedResult = await app.db.update(schema.admins)
         .set(updateData)
         .where(eq(schema.admins.id, id))
         .returning();
+      const updated = updatedResult[0];
 
       if (!updated) {
         reply.status(404).send({ error: 'Admin not found' });
@@ -265,10 +267,11 @@ export function register(app: App, fastify: FastifyInstance) {
         return;
       }
 
-      const [updated] = await app.db.update(schema.admins)
+      const deletedResult = await app.db.update(schema.admins)
         .set({ isActive: false, updatedAt: new Date() })
         .where(eq(schema.admins.id, id))
         .returning();
+      const updated = deletedResult[0];
 
       if (!updated) {
         reply.status(404).send({ error: 'Admin not found' });
