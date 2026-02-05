@@ -407,8 +407,20 @@ async function apiRequest<T>(
       config.body = JSON.stringify(data);
     }
 
+    console.log(`[API] Request config:`, {
+      method,
+      url,
+      credentials: config.credentials,
+      hasBody: !!config.body,
+    });
+
     const response = await fetch(url, config);
     console.log(`[API] Response received: ${response.status} ${response.statusText}`);
+    
+    // Log cookie information for debugging
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      console.log(`[API] Current cookies:`, document.cookie || 'none');
+    }
 
     if (!response.ok) {
       let errorMessage = `API Error: ${response.status}`;
