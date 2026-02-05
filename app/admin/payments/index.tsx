@@ -39,7 +39,7 @@ export default function PaymentsScreen() {
     setLoading(true);
     
     try {
-      const { authenticatedApi } = await import('@/utils/errorLogger');
+      const { api } = await import('@/utils/errorLogger');
       
       if (!token) {
         console.error('[Payments] No auth token available');
@@ -47,7 +47,7 @@ export default function PaymentsScreen() {
         return;
       }
 
-      const result = await authenticatedApi.get<Payment[]>('/api/admin/payments', token);
+      const result = await api.get<Payment[]>('/api/admin/payments');
       
       if (result.error) {
         console.error('[Payments] Error loading payments:', result.error);

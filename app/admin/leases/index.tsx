@@ -49,7 +49,7 @@ export default function LeasesScreen() {
     setLoading(true);
     
     try {
-      const { authenticatedApi } = await import('@/utils/errorLogger');
+      const { api } = await import('@/utils/errorLogger');
       
       if (!token) {
         console.error('[Leases] No auth token available');
@@ -58,7 +58,7 @@ export default function LeasesScreen() {
       }
 
       const statusParam = filterStatus !== 'all' ? `?status=${filterStatus}` : '';
-      const result = await authenticatedApi.get<Lease[]>(`/api/admin/leases${statusParam}`, token);
+      const result = await api.get<Lease[]>(`/api/admin/leases${statusParam}`);
       
       if (result.error) {
         console.error('[Leases] Error loading leases:', result.error);
@@ -89,16 +89,15 @@ export default function LeasesScreen() {
     }
 
     try {
-      const { authenticatedApi } = await import('@/utils/errorLogger');
+      const { api } = await import('@/utils/errorLogger');
       
       if (!token) {
         console.error('[Leases] No auth token available');
         return;
       }
 
-      const result = await authenticatedApi.post<Lease>(
+      const result = await api.post<Lease>(
         '/api/admin/leases',
-        token,
         {
           tenantId: newLease.tenantId,
           propertyId: newLease.propertyId || undefined,

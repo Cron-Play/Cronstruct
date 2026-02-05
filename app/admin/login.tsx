@@ -46,11 +46,27 @@ export default function AdminLoginScreen() {
         router.replace('/admin/dashboard');
       } else {
         console.error('[AdminLogin] Login failed:', result.message);
-        showModal('Login Failed', result.message || 'Invalid credentials');
+        
+        // Provide more helpful error messages
+        let errorMessage = result.message || 'Invalid credentials';
+        if (errorMessage.includes('Network request failed') || errorMessage.includes('Failed to fetch')) {
+          errorMessage = 'Unable to connect to the server. Please check your internet connection and try again.';
+        } else if (errorMessage.includes('CORS')) {
+          errorMessage = 'Server configuration error. Please contact support.';
+        }
+        
+        showModal('Login Failed', errorMessage);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('[AdminLogin] Login error:', error);
-      showModal('Error', 'An unexpected error occurred. Please try again.');
+      
+      // Provide helpful error message for network issues
+      let errorMessage = 'An unexpected error occurred. Please try again.';
+      if (error.message && (error.message.includes('Network') || error.message.includes('fetch'))) {
+        errorMessage = 'Unable to connect to the server. Please check your internet connection and try again.';
+      }
+      
+      showModal('Error', errorMessage);
     } finally {
       setLoading(false);
     }

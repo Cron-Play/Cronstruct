@@ -48,7 +48,7 @@ export default function InvoicesScreen() {
     setLoading(true);
     
     try {
-      const { authenticatedApi } = await import('@/utils/errorLogger');
+      const { api } = await import('@/utils/errorLogger');
       
       if (!token) {
         console.error('[Invoices] No auth token available');
@@ -57,7 +57,7 @@ export default function InvoicesScreen() {
       }
 
       const statusParam = filterStatus !== 'all' ? `?status=${filterStatus}` : '';
-      const result = await authenticatedApi.get<Invoice[]>(`/api/admin/invoices${statusParam}`, token);
+      const result = await api.get<Invoice[]>(`/api/admin/invoices${statusParam}`);
       
       if (result.error) {
         console.error('[Invoices] Error loading invoices:', result.error);
@@ -88,16 +88,15 @@ export default function InvoicesScreen() {
     }
 
     try {
-      const { authenticatedApi } = await import('@/utils/errorLogger');
+      const { api } = await import('@/utils/errorLogger');
       
       if (!token) {
         console.error('[Invoices] No auth token available');
         return;
       }
 
-      const result = await authenticatedApi.post<Invoice>(
+      const result = await api.post<Invoice>(
         '/api/admin/invoices',
-        token,
         {
           tenantId: newInvoice.tenantId,
           amount: parseFloat(newInvoice.amount),

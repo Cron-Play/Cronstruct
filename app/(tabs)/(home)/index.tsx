@@ -48,32 +48,32 @@ export default function HomeScreen() {
   }, [authLoading, tenant, token]);
 
   const loadDashboardData = async () => {
-    console.log('Loading dashboard data');
+    console.log('[TenantDashboard] Loading dashboard data');
     setLoading(true);
     
     try {
       if (!token) {
-        console.error('No token available for dashboard request');
+        console.error('[TenantDashboard] No token available for dashboard request');
         setLoading(false);
         setRefreshing(false);
         return;
       }
 
-      const { authenticatedApi } = await import('@/utils/errorLogger');
-      const result = await authenticatedApi.get<DashboardData>('/api/tenant/dashboard', token);
+      const { api } = await import('@/utils/errorLogger');
+      const result = await api.get<DashboardData>('/api/tenant/dashboard');
       
       if (result.error) {
-        console.error('Failed to load dashboard data:', result.error);
+        console.error('[TenantDashboard] Failed to load dashboard data:', result.error);
         // If unauthorized, the context will handle logout
         if (result.status === 401 || result.status === 403) {
-          console.log('Unauthorized - session may have expired');
+          console.log('[TenantDashboard] Unauthorized - session may have expired');
         }
       } else if (result.data) {
         setDashboardData(result.data);
-        console.log('Dashboard data loaded successfully');
+        console.log('[TenantDashboard] Dashboard data loaded successfully');
       }
     } catch (error) {
-      console.error('Error loading dashboard data:', error);
+      console.error('[TenantDashboard] Error loading dashboard data:', error);
     } finally {
       setLoading(false);
       setRefreshing(false);

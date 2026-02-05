@@ -1,85 +1,93 @@
 
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  ActivityIndicator,
-} from 'react-native';
+import { View, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTenantAuth } from '@/contexts/TenantAuthContext';
 import { colors } from '@/styles/commonStyles';
-import { IconSymbol } from '@/components/IconSymbol';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { CustomModal } from '@/components/LoadingButton';
+import { IconSymbol } from '@/components/IconSymbol';
 
 export default function LoginScreen() {
-  const router = useRouter();
-  const { login } = useTenantAuth();
-  
   const [referenceCode, setReferenceCode] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [showErrorModal, setShowErrorModal] = useState(false);
-  const [errorModalMessage, setErrorModalMessage] = useState('');
+  const [modalVisible, setModalVisible] = useState(false);
+  const [modalTitle, setModalTitle] = useState('');
+  const [modalMessage, setModalMessage] = useState('');
+  const [modalType, setModalType] = useState<'error' | 'success'>('error');
+
+  const { login } = useTenantAuth();
+  const router = useRouter();
+
+  const showModal = (title: string, message: string, type: 'error' | 'success' = 'error') => {
+    setModalTitle(title);
+    setModalMessage(message);
+    setModalType(type);
+    setModalVisible(true);
+  };
 
   const handleLogin = async () => {
     console.log('User tapped Login button');
     
     if (!referenceCode.trim() || !password.trim()) {
-      setErrorModalMessage('Please enter both tenant code and password');
-      setShowErrorModal(true);
+      showModal('Validation Error', 'Please enter both reference code and password');
       return;
     }
 
     setLoading(true);
+    console.log('Attempting tenant login with reference code:', referenceCode);
+
     try {
       const result = await login(referenceCode.trim(), password.trim());
       
       if (result.success) {
-        console.log('Login successful, navigating to dashboard');
-        router.replace('/(tabs)/(home)/');
+        console.log('Login successful, navigating to home');
+        router.replace('/(tabs)/(home)');
       } else {
-        setErrorModalMessage(result.message || 'Invalid credentials. Please check your tenant code and password.');
-        setShowErrorModal(true);
+        console.error('Login failed:', result.message);
+        
+        // Provide more helpful error messages
+        let errorMessage = result.message || 'Invalid credentials';
+        if (errorMessage.includes('Network request failed') || errorMessage.includes('Failed to fetch')) {
+          errorMessage = 'Unable to connect to the server. Please check your internet connection and try again.';
+        } else if (errorMessage.includes('CORS')) {
+          errorMessage = 'Server configuration error. Please contact support.';
+        }
+        
+        showModal('Login Failed', errorMessage);
       }
-    } catch (err) {
-      console.error('Login error:', err);
-      setErrorModalMessage('An error occurred. Please try again.');
-      setShowErrorModal(true);
+    } catch (error: any) {
+      console.error('Login error:', error);
+      
+      // Provide helpful error message for network issues
+      let errorMessage = 'An unexpected error occurred. Please try again.';
+      if (error.message && (error.message.includes('Network') || error.message.includes('fetch'))) {
+        errorMessage = 'Unable to connect to the server. Please check your internet connection and try again.';
+      }
+      
+      showModal('Error', errorMessage);
     } finally {
       setLoading(false);
     }
   };
 
   const navigateToAdminLogin = () => {
-    console.log('[TenantLogin] User tapped Admin Login button');
-    console.log('[TenantLogin] Navigating to /admin/login');
-    try {
-      router.push('/admin/login');
-      console.log('[TenantLogin] Navigation command executed');
-    } catch (error) {
-      console.error('[TenantLogin] Navigation error:', error);
-    }
+    console.log('User tapped Admin Login button');
+    router.push('/admin/login');
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.container}>
       {/* Admin Login Button - Top Right */}
       <View style={styles.topBar}>
         <TouchableOpacity
           style={styles.adminButton}
           onPress={navigateToAdminLogin}
-          activeOpacity={0.7}
         >
           <IconSymbol
-            ios_icon_name="person.badge.key"
-            android_material_icon_name="settings"
+            ios_icon_name="shield.fill"
+            android_material_icon_name="admin-panel-settings"
             size={20}
             color={colors.primary}
           />
@@ -87,34 +95,26 @@ export default function LoginScreen() {
         </TouchableOpacity>
       </View>
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.container}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Logo/Header */}
-          <View style={styles.header}>
-            <View style={styles.logoContainer}>
-              <IconSymbol
-                ios_icon_name="building.2"
-                android_material_icon_name="business"
-                size={64}
-                color={colors.primary}
-              />
-            </View>
-            <Text style={styles.title}>CronStruct</Text>
-            <Text style={styles.subtitle}>Tenant Portal</Text>
+      <View style={styles.content}>
+        <View style={styles.header}>
+          <View style={styles.logoContainer}>
+            <IconSymbol
+              ios_icon_name="house.fill"
+              android_material_icon_name="home"
+              size={64}
+              color={colors.primary}
+            />
           </View>
+          <Text style={styles.title}>CronStruct</Text>
+          <Text style={styles.subtitle}>Tenant Portal</Text>
+        </View>
 
-          {/* Form */}
-          <View style={styles.formContainer}>
-            <Text style={styles.label}>Tenant Code</Text>
+        <View style={styles.form}>
+          <View style={styles.inputContainer}>
+            <Text style={styles.label}>Reference Code</Text>
             <TextInput
               style={styles.input}
-              placeholder="Enter your tenant code"
+              placeholder="Enter your reference code"
               placeholderTextColor={colors.textSecondary}
               value={referenceCode}
               onChangeText={setReferenceCode}
@@ -122,7 +122,9 @@ export default function LoginScreen() {
               autoCorrect={false}
               editable={!loading}
             />
+          </View>
 
+          <View style={styles.inputContainer}>
             <Text style={styles.label}>Password</Text>
             <TextInput
               style={styles.input}
@@ -131,47 +133,42 @@ export default function LoginScreen() {
               value={password}
               onChangeText={setPassword}
               secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
               editable={!loading}
             />
-
-            <TouchableOpacity
-              style={[styles.button, loading && styles.buttonDisabled]}
-              onPress={handleLogin}
-              disabled={loading}
-            >
-              {loading ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.buttonText}>Sign In</Text>
-              )}
-            </TouchableOpacity>
           </View>
 
-          {/* Footer */}
-          <View style={styles.footer}>
-            <Text style={styles.footerText}>
-              Secure tenant portal for CronStruct properties
-            </Text>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+          <TouchableOpacity
+            style={[styles.loginButton, loading && styles.loginButtonDisabled]}
+            onPress={handleLogin}
+            disabled={loading}
+          >
+            {loading ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <Text style={styles.loginButtonText}>Sign In</Text>
+            )}
+          </TouchableOpacity>
+        </View>
 
-      {/* Error Modal */}
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>Welcome to your tenant portal</Text>
+          <Text style={styles.footerText}>Access your lease, invoices, and more</Text>
+        </View>
+      </View>
+
       <CustomModal
-        visible={showErrorModal}
-        title="Error"
-        message={errorModalMessage}
-        onClose={() => setShowErrorModal(false)}
-        type="error"
+        visible={modalVisible}
+        title={modalTitle}
+        message={modalMessage}
+        type={modalType}
+        onClose={() => setModalVisible(false)}
       />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  container: {
     flex: 1,
     backgroundColor: colors.background,
   },
@@ -198,14 +195,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.primary,
   },
-  container: {
+  content: {
     flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 24,
+    justifyContent: 'center',
+    paddingHorizontal: Platform.OS === 'web' ? 40 : 24,
+    maxWidth: Platform.OS === 'web' ? 500 : undefined,
+    alignSelf: 'center',
+    width: '100%',
   },
   header: {
     alignItems: 'center',
@@ -224,56 +220,55 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontWeight: 'bold',
     color: colors.text,
-    marginBottom: 4,
+    marginBottom: 8,
   },
   subtitle: {
     fontSize: 18,
     color: colors.textSecondary,
-    fontWeight: '500',
   },
-  formContainer: {
-    width: '100%',
+  form: {
     marginBottom: 32,
   },
+  inputContainer: {
+    marginBottom: 20,
+  },
   label: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
     color: colors.text,
     marginBottom: 8,
-    marginTop: 16,
   },
   input: {
-    backgroundColor: colors.backgroundAlt,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.card,
     borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
+    padding: 16,
     fontSize: 16,
     color: colors.text,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  button: {
+  loginButton: {
     backgroundColor: colors.primary,
     borderRadius: 12,
-    paddingVertical: 16,
+    padding: 16,
     alignItems: 'center',
-    marginTop: 24,
+    marginTop: 12,
   },
-  buttonDisabled: {
+  loginButtonDisabled: {
     opacity: 0.6,
   },
-  buttonText: {
+  loginButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '600',
   },
   footer: {
     alignItems: 'center',
-    marginTop: 'auto',
+    marginTop: 24,
   },
   footerText: {
     fontSize: 12,
     color: colors.textSecondary,
-    textAlign: 'center',
+    marginBottom: 4,
   },
 });
