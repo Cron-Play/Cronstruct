@@ -364,3 +364,136 @@ export const setupErrorLogging = () => {
 if (__DEV__) {
   setupErrorLogging();
 }
+
+// ============================================================================
+// API HELPER FUNCTIONS
+// ============================================================================
+
+const BACKEND_URL = Constants.expoConfig?.extra?.backendUrl;
+
+interface ApiResponse<T = any> {
+  data?: T;
+  error?: string;
+  status?: number;
+}
+
+// Helper to make API requests
+async function makeRequest<T = any>(
+  url: string,
+  options: RequestInit = {}
+): Promise<ApiResponse<T>> {
+  try {
+    console.log(`[API] ${options.method || 'GET'} ${url}`);
+    
+    const response = await fetch(`${BACKEND_URL}${url}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+    });
+
+    console.log(`[API] Response status: ${response.status}`);
+
+    // Handle non-JSON responses
+    const contentType = response.headers.get('content-type');
+    if (!contentType || !contentType.includes('application/json')) {
+      const text = await response.text();
+      console.error(`[API] Non-JSON response:`, text);
+      
+      if (!response.ok) {
+        return {
+          error: text || `Request failed with status ${response.status}`,
+          status: response.status,
+        };
+      }
+      
+      return { data: text as any, status: response.status };
+    }
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error(`[API] Error response:`, data);
+      return {
+        error: data.message || data.error || `Request failed with status ${response.status}`,
+        status: response.status,
+      };
+    }
+
+    console.log(`[API] Success:`, data);
+    return { data, status: response.status };
+  } catch (error: any) {
+    console.error(`[API] Request failed:`, error);
+    return {
+      error: error.message || 'Network request failed',
+      status: 0,
+    };
+  }
+}
+
+// Public API (no authentication required)
+export const api = {
+  get: async <T = any>(url: string): Promise<ApiResponse<T>> => {
+    return makeRequest<T>(url, { method: 'GET' });
+  },
+
+  post: async <T = any>(url: string, body: any): Promise<ApiResponse<T>> => {
+    return makeRequest<T>(url, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  put: async <T = any>(url: string, body: any): Promise<ApiResponse<T>> => {
+    return makeRequest<T>(url, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+  },
+
+  delete: async <T = any>(url: string): Promise<ApiResponse<T>> => {
+    return makeRequest<T>(url, { method: 'DELETE' });
+  },
+};
+
+// Authenticated API (requires Bearer token)
+export const authenticatedApi = {
+  get: async <T = any>(url: string, token: string): Promise<ApiResponse<T>> => {
+    return makeRequest<T>(url, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  },
+
+  post: async <T = any>(url: string, body: any, token: string): Promise<ApiResponse<T>> => {
+    return makeRequest<T>(url, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  },
+
+  put: async <T = any>(url: string, body: any, token: string): Promise<ApiResponse<T>> => {
+    return makeRequest<T>(url, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  },
+
+  delete: async <T = any>(url: string, token: string): Promise<ApiResponse<T>> => {
+    return makeRequest<T>(url, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  },
+};
