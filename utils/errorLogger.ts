@@ -387,6 +387,7 @@ async function makeRequest<T = any>(
     
     const response = await fetch(`${BACKEND_URL}${url}`, {
       ...options,
+      credentials: 'include', // Include cookies for session-based auth
       headers: {
         'Content-Type': 'application/json',
         ...options.headers,

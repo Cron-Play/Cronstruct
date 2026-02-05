@@ -1,6 +1,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 
 export interface Tenant {
   id: string;
@@ -16,6 +17,7 @@ interface TenantAuthContextType {
   tenant: Tenant | null;
   token: string | null;
   isLoading: boolean;
+  isAuthenticated: boolean;
   login: (referenceCode: string, password: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
   refreshTenant: () => Promise<void>;
@@ -36,13 +38,46 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
   const loadSavedAuth = async () => {
     console.log('Loading saved authentication...');
     try {
-      const savedToken = await SecureStore.getItemAsync('tenant_token');
-      const savedTenant = await SecureStore.getItemAsync('tenant_data');
+      let savedLoggedIn: string | null = null;
+      let savedTenant: string | null = null;
+
+      if (Platform.OS === 'web') {
+        savedLoggedIn = localStorage.getItem('tenant_logged_in');
+        savedTenant = localStorage.getItem('tenant_data');
+      } else {
+        savedLoggedIn = await SecureStore.getItemAsync('tenant_logged_in');
+        savedTenant = await SecureStore.getItemAsync('tenant_data');
+      }
       
-      if (savedToken && savedTenant) {
-        console.log('Found saved auth, restoring session');
-        setToken(savedToken);
+      if (savedLoggedIn === 'true' && savedTenant) {
+        console.log('Found saved auth, verifying session with backend');
+        setToken('session');
         setTenant(JSON.parse(savedTenant));
+        
+        // Verify session is still valid
+        const { api } = await import('@/utils/errorLogger');
+        const meResult = await api.get<Tenant>('/api/auth/tenant/me');
+        
+        if (meResult.error) {
+          console.log('Session expired, clearing saved auth');
+          if (Platform.OS === 'web') {
+            localStorage.removeItem('tenant_logged_in');
+            localStorage.removeItem('tenant_data');
+          } else {
+            await SecureStore.deleteItemAsync('tenant_logged_in');
+            await SecureStore.deleteItemAsync('tenant_data');
+          }
+          setToken(null);
+          setTenant(null);
+        } else {
+          console.log('Session verified successfully');
+          setTenant(meResult.data!);
+          if (Platform.OS === 'web') {
+            localStorage.setItem('tenant_data', JSON.stringify(meResult.data));
+          } else {
+            await SecureStore.setItemAsync('tenant_data', JSON.stringify(meResult.data));
+          }
+        }
       } else {
         console.log('No saved auth found');
       }
@@ -57,7 +92,7 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
     console.log('Tenant login attempt:', { referenceCode });
     
     const { api } = await import('@/utils/errorLogger');
-    const result = await api.post<{ token: string; tenant: Tenant }>(
+    const result = await api.post<{ success: boolean; tenant: Tenant }>(
       '/api/auth/tenant/login',
       { referenceCode, password }
     );
@@ -70,7 +105,7 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
       };
     }
     
-    if (!result.data?.tenant || !result.data?.token) {
+    if (!result.data?.tenant || !result.data?.success) {
       return {
         success: false,
         message: 'Invalid response from server'
@@ -78,10 +113,16 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
     }
     
     try {
-      await SecureStore.setItemAsync('tenant_token', result.data.token);
-      await SecureStore.setItemAsync('tenant_data', JSON.stringify(result.data.tenant));
+      // Session-based auth - cookies handle it
+      if (Platform.OS === 'web') {
+        localStorage.setItem('tenant_data', JSON.stringify(result.data.tenant));
+        localStorage.setItem('tenant_logged_in', 'true');
+      } else {
+        await SecureStore.setItemAsync('tenant_data', JSON.stringify(result.data.tenant));
+        await SecureStore.setItemAsync('tenant_logged_in', 'true');
+      }
       
-      setToken(result.data.token);
+      setToken('session');
       setTenant(result.data.tenant);
       
       console.log('Login successful, tenant authenticated');
@@ -95,12 +136,20 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
   const logout = async () => {
     console.log('Tenant logging out');
     try {
-      await SecureStore.deleteItemAsync('tenant_token');
-      await SecureStore.deleteItemAsync('tenant_data');
+      // Call backend logout to destroy session
+      const { api } = await import('@/utils/errorLogger');
+      await api.post('/api/auth/tenant/logout', {});
+      
+      if (Platform.OS === 'web') {
+        localStorage.removeItem('tenant_logged_in');
+        localStorage.removeItem('tenant_data');
+      } else {
+        await SecureStore.deleteItemAsync('tenant_logged_in');
+        await SecureStore.deleteItemAsync('tenant_data');
+      }
     } catch (error) {
-      console.error('Error clearing secure storage during logout:', error);
+      console.error('Error during logout:', error);
     } finally {
-      // Always clear state, even if SecureStore fails
       setToken(null);
       setTenant(null);
       console.log('Logout successful - state cleared');
@@ -115,12 +164,11 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
     
     console.log('Refreshing tenant data');
     
-    const { authenticatedApi } = await import('@/utils/errorLogger');
-    const result = await authenticatedApi.get<Tenant>('/api/auth/tenant/me', token);
+    const { api } = await import('@/utils/errorLogger');
+    const result = await api.get<Tenant>('/api/auth/tenant/me');
     
     if (result.error) {
       console.error('Failed to refresh tenant data:', result.error);
-      // If unauthorized, clear auth
       if (result.status === 401 || result.status === 403) {
         await logout();
       }
@@ -129,10 +177,16 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
     
     if (result.data) {
       setTenant(result.data);
-      await SecureStore.setItemAsync('tenant_data', JSON.stringify(result.data));
+      if (Platform.OS === 'web') {
+        localStorage.setItem('tenant_data', JSON.stringify(result.data));
+      } else {
+        await SecureStore.setItemAsync('tenant_data', JSON.stringify(result.data));
+      }
       console.log('Tenant data refreshed successfully');
     }
   };
+
+  const isAuthenticated = tenant !== null && token !== null;
 
   return (
     <TenantAuthContext.Provider
@@ -140,6 +194,7 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
         tenant,
         token,
         isLoading,
+        isAuthenticated,
         login,
         logout,
         refreshTenant,

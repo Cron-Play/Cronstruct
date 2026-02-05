@@ -34,21 +34,15 @@ export default function AdminDashboardScreen() {
     setLoading(true);
     
     try {
-      const { authenticatedApi } = await import('@/utils/errorLogger');
-      
-      if (!token) {
-        console.error('[AdminDashboard] No auth token available');
-        setLoading(false);
-        return;
-      }
+      const { api } = await import('@/utils/errorLogger');
 
-      // Fetch dashboard stats from multiple endpoints
+      // Fetch dashboard stats from multiple endpoints (session-based auth via cookies)
       const [propertiesResult, tenantsResult, invoicesResult, paymentsResult, documentsResult] = await Promise.all([
-        authenticatedApi.get<any[]>('/api/admin/properties', token),
-        authenticatedApi.get<any[]>('/api/admin/tenants', token),
-        authenticatedApi.get<any[]>('/api/admin/invoices', token),
-        authenticatedApi.get<any[]>('/api/admin/payments', token),
-        authenticatedApi.get<any[]>('/api/admin/proof-of-residence', token),
+        api.get<any[]>('/api/admin/properties'),
+        api.get<any[]>('/api/admin/tenants'),
+        api.get<any[]>('/api/admin/invoices'),
+        api.get<any[]>('/api/admin/payments'),
+        api.get<any[]>('/api/admin/proof-of-residence'),
       ]);
 
       // Calculate stats from the responses

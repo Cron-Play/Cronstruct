@@ -15,6 +15,7 @@ interface AdminAuthContextType {
   admin: AdminUser | null;
   token: string | null;
   isLoading: boolean;
+  isAuthenticated: boolean;
   login: (code: string, password: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
   refreshAdmin: () => Promise<void>;
@@ -34,21 +35,48 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   const loadSavedAuth = async () => {
     console.log('[AdminAuth] Loading saved authentication...');
     try {
-      let savedToken: string | null = null;
+      let savedLoggedIn: string | null = null;
       let savedAdmin: string | null = null;
 
       if (Platform.OS === 'web') {
-        savedToken = localStorage.getItem('admin_token');
+        savedLoggedIn = localStorage.getItem('admin_logged_in');
         savedAdmin = localStorage.getItem('admin_data');
       } else {
-        savedToken = await SecureStore.getItemAsync('admin_token');
+        savedLoggedIn = await SecureStore.getItemAsync('admin_logged_in');
         savedAdmin = await SecureStore.getItemAsync('admin_data');
       }
       
-      if (savedToken && savedAdmin) {
-        console.log('[AdminAuth] Found saved auth, restoring session');
-        setToken(savedToken);
+      if (savedLoggedIn === 'true' && savedAdmin) {
+        console.log('[AdminAuth] Found saved auth, verifying session with backend');
+        setToken('session');
         setAdmin(JSON.parse(savedAdmin));
+        
+        // Verify session is still valid by calling /me endpoint
+        const { api } = await import('@/utils/errorLogger');
+        const meResult = await api.get<AdminUser>('/api/auth/admin/me');
+        
+        if (meResult.error) {
+          console.log('[AdminAuth] Session expired, clearing saved auth');
+          // Session expired, clear saved data
+          if (Platform.OS === 'web') {
+            localStorage.removeItem('admin_logged_in');
+            localStorage.removeItem('admin_data');
+          } else {
+            await SecureStore.deleteItemAsync('admin_logged_in');
+            await SecureStore.deleteItemAsync('admin_data');
+          }
+          setToken(null);
+          setAdmin(null);
+        } else {
+          console.log('[AdminAuth] Session verified successfully');
+          // Update admin data with fresh data from server
+          setAdmin(meResult.data!);
+          if (Platform.OS === 'web') {
+            localStorage.setItem('admin_data', JSON.stringify(meResult.data));
+          } else {
+            await SecureStore.setItemAsync('admin_data', JSON.stringify(meResult.data));
+          }
+        }
       } else {
         console.log('[AdminAuth] No saved auth found');
       }
@@ -64,7 +92,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     
     const { api } = await import('@/utils/errorLogger');
     
-    const result = await api.post<{ token: string; admin: AdminUser }>(
+    const result = await api.post<{ success: boolean; admin: AdminUser }>(
       '/api/auth/admin/login',
       { code, password }
     );
@@ -77,7 +105,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       };
     }
     
-    if (!result.data?.admin || !result.data?.token) {
+    if (!result.data?.admin || !result.data?.success) {
       return {
         success: false,
         message: 'Invalid response from server'
@@ -85,15 +113,17 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     }
     
     try {
+      // Session-based auth - no token needed, cookies handle it
+      // Just save admin data for local state
       if (Platform.OS === 'web') {
-        localStorage.setItem('admin_token', result.data.token);
         localStorage.setItem('admin_data', JSON.stringify(result.data.admin));
+        localStorage.setItem('admin_logged_in', 'true');
       } else {
-        await SecureStore.setItemAsync('admin_token', result.data.token);
         await SecureStore.setItemAsync('admin_data', JSON.stringify(result.data.admin));
+        await SecureStore.setItemAsync('admin_logged_in', 'true');
       }
       
-      setToken(result.data.token);
+      setToken('session'); // Placeholder - actual auth is via cookies
       setAdmin(result.data.admin);
       
       console.log('[AdminAuth] Login successful');
@@ -107,15 +137,19 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     console.log('[AdminAuth] Logging out');
     try {
+      // Call backend logout to destroy session
+      const { api } = await import('@/utils/errorLogger');
+      await api.post('/api/auth/admin/logout', {});
+      
       if (Platform.OS === 'web') {
-        localStorage.removeItem('admin_token');
+        localStorage.removeItem('admin_logged_in');
         localStorage.removeItem('admin_data');
       } else {
-        await SecureStore.deleteItemAsync('admin_token');
+        await SecureStore.deleteItemAsync('admin_logged_in');
         await SecureStore.deleteItemAsync('admin_data');
       }
     } catch (error) {
-      console.error('[AdminAuth] Error clearing storage during logout:', error);
+      console.error('[AdminAuth] Error during logout:', error);
     } finally {
       setToken(null);
       setAdmin(null);
@@ -131,8 +165,8 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     
     console.log('[AdminAuth] Refreshing admin data');
     
-    const { authenticatedApi } = await import('@/utils/errorLogger');
-    const result = await authenticatedApi.get<AdminUser>('/api/auth/admin/me', token);
+    const { api } = await import('@/utils/errorLogger');
+    const result = await api.get<AdminUser>('/api/auth/admin/me');
     
     if (result.error) {
       console.error('[AdminAuth] Failed to refresh admin data:', result.error);
@@ -153,12 +187,15 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const isAuthenticated = admin !== null && token !== null;
+
   return (
     <AdminAuthContext.Provider
       value={{
         admin,
         token,
         isLoading,
+        isAuthenticated,
         login,
         logout,
         refreshAdmin,
