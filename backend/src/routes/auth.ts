@@ -31,7 +31,8 @@ export function register(app: App, fastify: FastifyInstance) {
     request: FastifyRequest,
     reply: FastifyReply
   ): Promise<any | void> => {
-    app.logger.info({ path: request.url }, 'Tenant login attempt');
+    const origin = request.headers.origin || request.headers.referer || 'unknown';
+    app.logger.info({ path: request.url, origin }, 'Tenant login attempt');
 
     try {
       const { referenceCode, password } = request.body as {
@@ -76,8 +77,8 @@ export function register(app: App, fastify: FastifyInstance) {
       await request.session.save();
 
       app.logger.info(
-        { tenantId: tenant.id, referenceCode },
-        'Tenant login successful'
+        { tenantId: tenant.id, referenceCode, sessionId: request.session.sessionId },
+        'Tenant login successful - session cookie created'
       );
 
       return {
@@ -168,7 +169,8 @@ export function register(app: App, fastify: FastifyInstance) {
     request: FastifyRequest,
     reply: FastifyReply
   ): Promise<any | void> => {
-    app.logger.info({ path: request.url }, 'Admin login attempt');
+    const origin = request.headers.origin || request.headers.referer || 'unknown';
+    app.logger.info({ path: request.url, origin }, 'Admin login attempt');
 
     try {
       const { code, password } = request.body as {
@@ -230,8 +232,8 @@ export function register(app: App, fastify: FastifyInstance) {
       );
 
       app.logger.info(
-        { adminId: admin.id, code, role: admin.role },
-        'Admin login successful'
+        { adminId: admin.id, code, role: admin.role, sessionId: request.session.sessionId },
+        'Admin login successful - session cookie created'
       );
 
       return {
