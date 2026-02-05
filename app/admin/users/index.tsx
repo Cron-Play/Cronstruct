@@ -51,7 +51,7 @@ export default function AdminUsersScreen() {
     setLoading(true);
     
     try {
-      const { authenticatedApi } = await import('@/utils/errorLogger');
+      const { api } = await import('@/utils/errorLogger');
       
       if (!token) {
         console.error('[AdminUsers] No auth token available');
@@ -59,7 +59,7 @@ export default function AdminUsersScreen() {
         return;
       }
 
-      const result = await authenticatedApi.get<AdminUserData[]>('/api/admin/users', token);
+      const result = await api.get<AdminUserData[]>('/api/admin/users');
       
       if (result.error) {
         console.error('[AdminUsers] Error loading users:', result.error);
@@ -104,7 +104,7 @@ export default function AdminUsersScreen() {
     setSubmitting(true);
     
     try {
-      const { authenticatedApi } = await import('@/utils/errorLogger');
+      const { api } = await import('@/utils/errorLogger');
       
       if (!token) {
         console.error('[AdminUsers] No auth token available');
@@ -112,9 +112,8 @@ export default function AdminUsersScreen() {
         return;
       }
 
-      const result = await authenticatedApi.post<AdminUserData>(
+      const result = await api.post<AdminUserData>(
         '/api/admin/users',
-        token,
         {
           code: newCode.trim(),
           password: newPassword.trim(),

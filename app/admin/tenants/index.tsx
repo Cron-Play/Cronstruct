@@ -35,6 +35,8 @@ export default function TenantsScreen() {
   const [modalVisible, setModalVisible] = useState(false);
   const [modalTitle, setModalTitle] = useState('');
   const [modalMessage, setModalMessage] = useState('');
+  const [showCredentialsModal, setShowCredentialsModal] = useState(false);
+  const [tenantCredentials, setTenantCredentials] = useState({ referenceCode: '', password: '' });
 
   const { token } = useAdminAuth();
   const router = useRouter();
@@ -95,7 +97,7 @@ export default function TenantsScreen() {
         return;
       }
 
-      const result = await api.post<{ tenant: Tenant; message: string }>(
+      const result = await api.post<{ tenant: Tenant; referenceCode: string; password: string; message: string }>(
         '/api/admin/tenants',
         {
           name: newTenant.name,
@@ -110,10 +112,15 @@ export default function TenantsScreen() {
         setModalMessage('Failed to add tenant: ' + result.error);
         setModalVisible(true);
       } else {
-        console.log('[Tenants] Tenant added successfully:', result.data?.message);
-        setModalTitle('Success');
-        setModalMessage(result.data?.message || 'Tenant created successfully');
-        setModalVisible(true);
+        console.log('[Tenants] Tenant added successfully:', result.data);
+        // Show credentials modal with reference code and password
+        if (result.data?.referenceCode && result.data?.password) {
+          setTenantCredentials({
+            referenceCode: result.data.referenceCode,
+            password: result.data.password,
+          });
+          setShowCredentialsModal(true);
+        }
         setShowAddModal(false);
         setNewTenant({ name: '', email: '', phoneNumber: '' });
         loadTenants();
@@ -313,6 +320,48 @@ export default function TenantsScreen() {
         type="error"
         onClose={() => setModalVisible(false)}
       />
+
+      {/* Tenant Credentials Modal */}
+      {showCredentialsModal && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.credentialsHeader}>
+              <IconSymbol ios_icon_name="checkmark.circle.fill" android_material_icon_name="check-circle" size={48} color={colors.success} />
+              <Text style={styles.credentialsTitle}>Tenant Created Successfully!</Text>
+              <Text style={styles.credentialsSubtitle}>Save these login credentials</Text>
+            </View>
+            
+            <View style={styles.credentialsBox}>
+              <View style={styles.credentialRow}>
+                <Text style={styles.credentialLabel}>Reference Code:</Text>
+                <Text style={styles.credentialValue}>{tenantCredentials.referenceCode}</Text>
+              </View>
+              
+              <View style={styles.credentialRow}>
+                <Text style={styles.credentialLabel}>Password:</Text>
+                <Text style={styles.credentialValue}>{tenantCredentials.password}</Text>
+              </View>
+            </View>
+
+            <View style={styles.credentialsWarning}>
+              <IconSymbol ios_icon_name="exclamationmark.triangle" android_material_icon_name="warning" size={20} color={colors.warning} />
+              <Text style={styles.credentialsWarningText}>
+                Please save these credentials. The password will not be shown again.
+              </Text>
+            </View>
+            
+            <TouchableOpacity
+              style={styles.credentialsButton}
+              onPress={() => {
+                setShowCredentialsModal(false);
+                setTenantCredentials({ referenceCode: '', password: '' });
+              }}
+            >
+              <Text style={styles.credentialsButtonText}>I&apos;ve Saved the Credentials</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -533,6 +582,70 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   modalButtonTextConfirm: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  credentialsHeader: {
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  credentialsTitle: {
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: colors.text,
+    marginTop: 16,
+  },
+  credentialsSubtitle: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    marginTop: 4,
+  },
+  credentialsBox: {
+    backgroundColor: colors.background,
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 20,
+    borderWidth: 2,
+    borderColor: colors.success,
+  },
+  credentialRow: {
+    marginBottom: 16,
+  },
+  credentialLabel: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginBottom: 4,
+    textTransform: 'uppercase',
+    fontWeight: '600',
+  },
+  credentialValue: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: colors.text,
+    fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
+  },
+  credentialsWarning: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: `${colors.warning}20`,
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 20,
+  },
+  credentialsWarningText: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.text,
+    marginLeft: 8,
+  },
+  credentialsButton: {
+    backgroundColor: colors.primary,
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+  },
+  credentialsButtonText: {
     fontSize: 16,
     fontWeight: '600',
     color: '#FFFFFF',
