@@ -66,6 +66,26 @@ export async function logAuditAction(
 }
 
 /**
+ * Check if admin has super_admin role (bypasses all permission checks)
+ */
+export function isSuperAdmin(admin: any): boolean {
+  return admin?.role === 'super_admin';
+}
+
+/**
+ * Check if admin has required role(s)
+ * Super admin always passes this check
+ */
+export function hasRole(admin: any, requiredRoles: string | string[]): boolean {
+  if (isSuperAdmin(admin)) {
+    return true; // Super admin has all roles
+  }
+
+  const roles = Array.isArray(requiredRoles) ? requiredRoles : [requiredRoles];
+  return admin?.role ? roles.includes(admin.role) : false;
+}
+
+/**
  * Get admin's IP address and user agent
  */
 export function getRequestMetadata(request: FastifyRequest) {

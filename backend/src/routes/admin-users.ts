@@ -132,7 +132,7 @@ export function register(app: App, fastify: FastifyInstance) {
 
     try {
       const admins = await app.db.select().from(schema.admins)
-        .orderBy((fields) => desc(fields.createdAt));
+        .orderBy(desc(schema.admins.createdAt));
 
       app.logger.info({ count: admins.length }, 'Admins listed successfully');
 
