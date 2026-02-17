@@ -88,6 +88,8 @@ export function register(app: App, fastify: FastifyInstance) {
           referenceCode: tenant.referenceCode,
           name: tenant.name,
           email: tenant.email,
+          phoneNumber: tenant.phoneNumber,
+          isActive: tenant.isActive,
         },
       };
     } catch (error) {
@@ -131,7 +133,9 @@ export function register(app: App, fastify: FastifyInstance) {
         referenceCode: tenant.referenceCode,
         name: tenant.name,
         email: tenant.email,
+        phoneNumber: tenant.phoneNumber,
         status: tenant.status,
+        isActive: tenant.isActive,
       };
     } catch (error) {
       app.logger.error({ err: error }, 'Failed to get current tenant');
