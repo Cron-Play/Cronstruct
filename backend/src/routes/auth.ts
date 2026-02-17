@@ -72,15 +72,17 @@ export function register(app: App, fastify: FastifyInstance) {
         return;
       }
 
-      // Set session
+      // Set session - this will automatically create and send the session cookie
       request.session.tenantId = tenant.id;
       await request.session.save();
 
       app.logger.info(
-        { tenantId: tenant.id, referenceCode, sessionId: request.session.sessionId },
-        'Tenant login successful - session cookie created'
+        { tenantId: tenant.id, referenceCode },
+        'Tenant login successful - session created'
       );
 
+      // Return response - Fastify will automatically include Set-Cookie header
+      reply.code(200);
       return {
         success: true,
         tenant: {
@@ -219,7 +221,7 @@ export function register(app: App, fastify: FastifyInstance) {
         .set({ lastLoginAt: new Date() })
         .where(eq(schema.admins.id, admin.id));
 
-      // Set session
+      // Set session - this will automatically create and send the session cookie
       request.session.adminId = admin.id;
       await request.session.save();
 
@@ -236,10 +238,12 @@ export function register(app: App, fastify: FastifyInstance) {
       );
 
       app.logger.info(
-        { adminId: admin.id, code, role: admin.role, sessionId: request.session.sessionId },
-        'Admin login successful - session cookie created'
+        { adminId: admin.id, code, role: admin.role },
+        'Admin login successful - session created'
       );
 
+      // Return response - Fastify will automatically include Set-Cookie header
+      reply.code(200);
       return {
         success: true,
         admin: {

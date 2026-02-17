@@ -32,25 +32,29 @@ app.withAuth();
 app.withStorage();
 
 // Register CORS plugin with credentials support for cross-origin requests
+// In production, set origin to specific domain(s) for security
+const corsOrigin = process.env.CORS_ORIGIN || true; // true allows any origin in dev, string for production
 await app.fastify.register(FastifyCors, {
-  origin: true, // Allow any origin (can be restricted to specific domains in production)
+  origin: corsOrigin,
   credentials: true, // Allow credentials (cookies, authorization headers)
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  exposedHeaders: ['Content-Length'],
 });
 
 // Register Fastify cookie plugin (required dependency for session)
 await app.fastify.register(FastifyCookie);
 
 // Register Fastify session plugin for tenant/admin authentication
-// SameSite 'None' requires Secure flag in production for cross-origin requests
-// In development, use 'Lax' to allow cookies in same-site requests
+// For development with cross-origin (different ports), sameSite: false allows cookies across different ports
+// For production, use secure: true with HTTPS and sameSite: 'none'
+const isProduction = process.env.NODE_ENV === 'production';
 await app.fastify.register(FastifySession, {
   secret: process.env.SESSION_SECRET || 'cronstruct-dev-secret-key-32chars-min!',
   cookie: {
-    secure: process.env.NODE_ENV === 'production', // HTTPS only in production
+    secure: isProduction ? true : false, // HTTPS only in production, allow HTTP in dev
     httpOnly: true, // Prevent JavaScript access to prevent XSS attacks
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax', // 'none' for cross-origin in production, 'lax' in dev
+    sameSite: isProduction ? 'none' : false, // false means no restriction for same-site in dev, 'none' requires secure:true in production
     maxAge: 24 * 60 * 60 * 1000, // 24 hours
     path: '/',
     domain: process.env.COOKIE_DOMAIN, // Set to specific domain if needed (e.g., '.cronstruct.local')
