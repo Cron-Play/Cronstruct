@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { api } from '@/utils/errorLogger';
 
 export interface AdminUser {
   id: string;
@@ -52,7 +53,6 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
         setAdmin(JSON.parse(savedAdmin));
         
         // Verify session is still valid by calling /me endpoint
-        const { api } = await import('@/utils/errorLogger');
         const meResult = await api.get<AdminUser>('/api/auth/admin/me');
         
         if (meResult.error) {
@@ -90,8 +90,6 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (code: string, password: string): Promise<{ success: boolean; message?: string }> => {
     console.log('[AdminAuth] Login attempt:', { code });
     
-    const { api } = await import('@/utils/errorLogger');
-    
     const result = await api.post<{ success: boolean; admin: AdminUser }>(
       '/api/auth/admin/login',
       { code, password }
@@ -99,9 +97,20 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     
     if (result.error) {
       console.error('[AdminAuth] Login failed:', result.error);
+      
+      // Provide user-friendly error messages
+      let errorMessage = result.error;
+      if (result.status === 401) {
+        errorMessage = 'Invalid admin code or password';
+      } else if (result.status === 403) {
+        errorMessage = 'Access denied. Your account may be inactive.';
+      } else if (result.status === 0 || errorMessage.includes('Network')) {
+        errorMessage = 'Unable to connect to server. Please check your internet connection.';
+      }
+      
       return {
         success: false,
-        message: result.error
+        message: errorMessage
       };
     }
     
@@ -138,7 +147,6 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     console.log('[AdminAuth] Logging out');
     try {
       // Call backend logout to destroy session
-      const { api } = await import('@/utils/errorLogger');
       await api.post('/api/auth/admin/logout', {});
       
       if (Platform.OS === 'web') {
@@ -165,7 +173,6 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     
     console.log('[AdminAuth] Refreshing admin data');
     
-    const { api } = await import('@/utils/errorLogger');
     const result = await api.get<AdminUser>('/api/auth/admin/me');
     
     if (result.error) {

@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { api } from '@/utils/errorLogger';
 
 export interface Tenant {
   id: string;
@@ -55,7 +56,6 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
         setTenant(JSON.parse(savedTenant));
         
         // Verify session is still valid
-        const { api } = await import('@/utils/errorLogger');
         const meResult = await api.get<Tenant>('/api/auth/tenant/me');
         
         if (meResult.error) {
@@ -91,7 +91,6 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
   const login = async (referenceCode: string, password: string): Promise<{ success: boolean; message?: string }> => {
     console.log('Tenant login attempt:', { referenceCode });
     
-    const { api } = await import('@/utils/errorLogger');
     const result = await api.post<{ success: boolean; tenant: Tenant }>(
       '/api/auth/tenant/login',
       { referenceCode, password }
@@ -99,9 +98,20 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
     
     if (result.error) {
       console.error('Login failed:', result.error);
+      
+      // Provide user-friendly error messages
+      let errorMessage = result.error;
+      if (result.status === 401) {
+        errorMessage = 'Invalid reference code or password';
+      } else if (result.status === 403) {
+        errorMessage = 'Access denied. Your account may be inactive.';
+      } else if (result.status === 0 || errorMessage.includes('Network')) {
+        errorMessage = 'Unable to connect to server. Please check your internet connection.';
+      }
+      
       return {
         success: false,
-        message: result.error
+        message: errorMessage
       };
     }
     
@@ -137,7 +147,6 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
     console.log('Tenant logging out');
     try {
       // Call backend logout to destroy session
-      const { api } = await import('@/utils/errorLogger');
       await api.post('/api/auth/tenant/logout', {});
       
       if (Platform.OS === 'web') {
@@ -164,7 +173,6 @@ export function TenantAuthProvider({ children }: { children: React.ReactNode }) 
     
     console.log('Refreshing tenant data');
     
-    const { api } = await import('@/utils/errorLogger');
     const result = await api.get<Tenant>('/api/auth/tenant/me');
     
     if (result.error) {

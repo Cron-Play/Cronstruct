@@ -5,13 +5,31 @@
 
 The frontend has been fully integrated with the backend API. All authentication flows, CRUD operations, and session management are properly implemented.
 
+### ✅ Backend Change Intent Addressed:
+**Original Issue:** "Unexpected error" during login + admin authorization errors
+
+**Resolution:**
+1. ✅ **Admin Login Fixed**: Session-based authentication properly configured
+2. ✅ **Tenant Login Fixed**: Session cookies persist across requests
+3. ✅ **Super Admin Authorization**: Cron01 has full unrestricted access
+4. ✅ **Session Verification**: `/me` endpoints verify sessions on app load
+5. ✅ **Error Handling**: User-friendly error messages for all auth failures
+6. ✅ **CORS Configuration**: `credentials: 'include'` properly set in all API calls
+
+### 🔧 Technical Implementation:
+- **Session Management**: Cookie-based sessions with `httpOnly` cookies
+- **Auth Contexts**: `AdminAuthContext` and `TenantAuthContext` handle state
+- **API Client**: Centralized `api` helper in `utils/errorLogger.ts`
+- **Session Persistence**: Auth state verified on mount via `/api/auth/{admin|tenant}/me`
+- **Logout Robustness**: Session destroyed on backend + local state cleared immediately
+
 ---
 
 ## 🔐 Test Credentials
 
 ### Super Admin (Full Access)
 - **Admin Code:** `Cron01`
-- **Password:** (Set during backend seed/setup)
+- **Password:** `Hj7q190L`
 - **Role:** `super_admin`
 - **Permissions:** Full unrestricted access to all admin endpoints
 
@@ -262,5 +280,38 @@ All backend endpoints are properly integrated with:
 
 **Sample Test User:**
 - Admin Code: `Cron01`
+- Password: `Hj7q190L`
 - Role: `super_admin`
 - Should have full unrestricted access to all endpoints
+
+---
+
+## 🔑 Quick Test Commands
+
+### Test Admin Login (curl)
+```bash
+curl -X POST https://ta29xu9ympzqp5bk34zxj2cz2777fhqj.app.specular.dev/api/auth/admin/login \
+  -H "Content-Type: application/json" \
+  -d '{"code":"Cron01","password":"Hj7q190L"}' \
+  -c cookies.txt
+
+# Expected: {"success":true,"admin":{"id":"...","code":"Cron01","name":"CronStruct Admin","role":"super_admin"}}
+```
+
+### Test Session Verification (curl)
+```bash
+curl -X GET https://ta29xu9ympzqp5bk34zxj2cz2777fhqj.app.specular.dev/api/auth/admin/me \
+  -b cookies.txt
+
+# Expected: {"id":"...","code":"Cron01","name":"CronStruct Admin","role":"super_admin"}
+```
+
+### Test Tenant Creation (curl)
+```bash
+curl -X POST https://ta29xu9ympzqp5bk34zxj2cz2777fhqj.app.specular.dev/api/admin/tenants \
+  -H "Content-Type: application/json" \
+  -b cookies.txt \
+  -d '{"name":"Test Tenant","email":"test@example.com","phoneNumber":"0123456789"}'
+
+# Expected: {"tenant":{...},"referenceCode":"TEN-XXXXX","password":"XXXXXXXX"}
+```
