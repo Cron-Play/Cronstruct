@@ -46,7 +46,7 @@ export default function PropertiesScreen() {
     setLoading(true);
     
     try {
-      const { api } = await import('@/utils/errorLogger');
+      const { authenticatedApi } = await import('@/utils/errorLogger');
       
       if (!token) {
         console.error('[Properties] No auth token available');
@@ -54,7 +54,7 @@ export default function PropertiesScreen() {
         return;
       }
 
-      const result = await api.get<Property[]>('/api/admin/properties');
+      const result = await authenticatedApi.get<Property[]>('/api/admin/properties');
       
       if (result.error) {
         console.error('[Properties] Error loading properties:', result.error);
@@ -85,14 +85,14 @@ export default function PropertiesScreen() {
     }
 
     try {
-      const { api } = await import('@/utils/errorLogger');
+      const { authenticatedApi } = await import('@/utils/errorLogger');
       
       if (!token) {
         console.error('[Properties] No auth token available');
         return;
       }
 
-      const result = await api.post<Property>(
+      const result = await authenticatedApi.post<Property>(
         '/api/admin/properties',
         {
           name: newProperty.name,

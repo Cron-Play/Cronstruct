@@ -50,7 +50,7 @@ export default function TenantsScreen() {
     setLoading(true);
     
     try {
-      const { api } = await import('@/utils/errorLogger');
+      const { authenticatedApi } = await import('@/utils/errorLogger');
       
       if (!token) {
         console.error('[Tenants] No auth token available');
@@ -59,7 +59,7 @@ export default function TenantsScreen() {
       }
 
       const statusParam = filterStatus !== 'all' ? `?status=${filterStatus}` : '';
-      const result = await api.get<Tenant[]>(`/api/admin/tenants${statusParam}`);
+      const result = await authenticatedApi.get<Tenant[]>(`/api/admin/tenants${statusParam}`);
       
       if (result.error) {
         console.error('[Tenants] Error loading tenants:', result.error);
@@ -90,14 +90,14 @@ export default function TenantsScreen() {
     }
 
     try {
-      const { api } = await import('@/utils/errorLogger');
+      const { authenticatedApi } = await import('@/utils/errorLogger');
       
       if (!token) {
         console.error('[Tenants] No auth token available');
         return;
       }
 
-      const result = await api.post<{ tenant: Tenant; referenceCode: string; password: string; message: string }>(
+      const result = await authenticatedApi.post<{ tenant: Tenant; referenceCode: string; password: string; message: string }>(
         '/api/admin/tenants',
         {
           name: newTenant.name,

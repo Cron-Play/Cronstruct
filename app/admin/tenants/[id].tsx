@@ -55,7 +55,7 @@ export default function TenantDetailScreen() {
     setLoading(true);
     
     try {
-      const { api } = await import('@/utils/errorLogger');
+      const { authenticatedApi } = await import('@/utils/errorLogger');
       
       if (!token) {
         console.error('[TenantDetail] No auth token available');
@@ -63,7 +63,7 @@ export default function TenantDetailScreen() {
         return;
       }
 
-      const result = await api.get<TenantDetails>(`/api/admin/tenants/${id}`);
+      const result = await authenticatedApi.get<TenantDetails>(`/api/admin/tenants/${id}`);
 
       if (result.error) {
         console.error('[TenantDetail] Error loading tenant:', result.error);
@@ -83,14 +83,14 @@ export default function TenantDetailScreen() {
 
   const handleDeactivate = async () => {
     try {
-      const { api } = await import('@/utils/errorLogger');
+      const { authenticatedApi } = await import('@/utils/errorLogger');
       
       if (!token) {
         console.error('[TenantDetail] No auth token available');
         return;
       }
 
-      const result = await api.post<any>(
+      const result = await authenticatedApi.post<any>(
         `/api/admin/tenants/${id}/deactivate`,
         {}
       );

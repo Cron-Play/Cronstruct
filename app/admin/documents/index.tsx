@@ -49,7 +49,7 @@ export default function DocumentsScreen() {
       }
 
       const statusParam = filterStatus !== 'all' ? `?status=${filterStatus}` : '';
-      const result = await authenticatedApi.get<ProofOfResidence[]>(`/api/admin/proof-of-residence${statusParam}`, token);
+      const result = await authenticatedApi.get<ProofOfResidence[]>(`/api/admin/proof-of-residence${statusParam}`);
       
       if (result.error) {
         console.error('[Documents] Error loading documents:', result.error);
@@ -81,7 +81,6 @@ export default function DocumentsScreen() {
 
       const result = await authenticatedApi.patch<any>(
         `/api/admin/proof-of-residence/${documentId}`,
-        token,
         { status: 'approved' }
       );
 
@@ -119,7 +118,6 @@ export default function DocumentsScreen() {
 
       const result = await authenticatedApi.patch<any>(
         `/api/admin/proof-of-residence/${documentId}`,
-        token,
         { 
           status: 'rejected',
           rejectionReason: 'Document does not meet requirements'

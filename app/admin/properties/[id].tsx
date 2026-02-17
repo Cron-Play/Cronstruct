@@ -63,8 +63,8 @@ export default function PropertyDetailScreen() {
       }
 
       const [propertyResult, unitsResult] = await Promise.all([
-        authenticatedApi.get<Property>(`/api/admin/properties/${id}`, token),
-        authenticatedApi.get<Unit[]>(`/api/admin/properties/${id}/units`, token),
+        authenticatedApi.get<Property>(`/api/admin/properties/${id}`),
+        authenticatedApi.get<Unit[]>(`/api/admin/properties/${id}/units`),
       ]);
 
       if (propertyResult.error) {
@@ -108,7 +108,6 @@ export default function PropertyDetailScreen() {
 
       const result = await authenticatedApi.post<Unit>(
         '/api/admin/units',
-        token,
         {
           propertyId: id,
           unitNumber: newUnit.unitNumber,

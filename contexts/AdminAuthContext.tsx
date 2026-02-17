@@ -2,7 +2,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
-import { api } from '@/utils/errorLogger';
+import { api, authenticatedApi, setAuthToken } from '@/utils/errorLogger';
 
 export interface AdminUser {
   id: string;
@@ -36,45 +36,51 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   const loadSavedAuth = async () => {
     console.log('[AdminAuth] Loading saved authentication...');
     try {
-      let savedLoggedIn: string | null = null;
+      let savedToken: string | null = null;
       let savedAdmin: string | null = null;
 
       if (Platform.OS === 'web') {
-        savedLoggedIn = localStorage.getItem('admin_logged_in');
+        savedToken = localStorage.getItem('admin_token');
         savedAdmin = localStorage.getItem('admin_data');
       } else {
-        savedLoggedIn = await SecureStore.getItemAsync('admin_logged_in');
+        savedToken = await SecureStore.getItemAsync('admin_token');
         savedAdmin = await SecureStore.getItemAsync('admin_data');
       }
       
-      if (savedLoggedIn === 'true' && savedAdmin) {
-        console.log('[AdminAuth] Found saved auth, verifying session with backend');
-        setToken('session');
+      if (savedToken && savedAdmin) {
+        console.log('[AdminAuth] Found saved auth, verifying token with backend');
+        
+        // Set token in API client
+        setAuthToken(savedToken);
+        setToken(savedToken);
         setAdmin(JSON.parse(savedAdmin));
         
-        // Verify session is still valid by calling /me endpoint
-        const meResult = await api.get<AdminUser>('/api/auth/admin/me');
+        // Verify token is still valid by calling /me endpoint
+        const meResult = await authenticatedApi.get<{ admin: AdminUser }>('/api/auth/admin/me');
         
         if (meResult.error) {
-          console.log('[AdminAuth] Session expired, clearing saved auth');
-          // Session expired, clear saved data
+          console.log('[AdminAuth] Token expired, clearing saved auth');
+          // Token expired, clear saved data
           if (Platform.OS === 'web') {
-            localStorage.removeItem('admin_logged_in');
+            localStorage.removeItem('admin_token');
             localStorage.removeItem('admin_data');
           } else {
-            await SecureStore.deleteItemAsync('admin_logged_in');
+            await SecureStore.deleteItemAsync('admin_token');
             await SecureStore.deleteItemAsync('admin_data');
           }
+          setAuthToken(null);
           setToken(null);
           setAdmin(null);
         } else {
-          console.log('[AdminAuth] Session verified successfully');
+          console.log('[AdminAuth] Token verified successfully');
           // Update admin data with fresh data from server
-          setAdmin(meResult.data!);
-          if (Platform.OS === 'web') {
-            localStorage.setItem('admin_data', JSON.stringify(meResult.data));
-          } else {
-            await SecureStore.setItemAsync('admin_data', JSON.stringify(meResult.data));
+          if (meResult.data?.admin) {
+            setAdmin(meResult.data.admin);
+            if (Platform.OS === 'web') {
+              localStorage.setItem('admin_data', JSON.stringify(meResult.data.admin));
+            } else {
+              await SecureStore.setItemAsync('admin_data', JSON.stringify(meResult.data.admin));
+            }
           }
         }
       } else {
@@ -90,7 +96,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (code: string, password: string): Promise<{ success: boolean; message?: string }> => {
     console.log('[AdminAuth] Login attempt:', { code });
     
-    const result = await api.post<{ success: boolean; admin: AdminUser }>(
+    const result = await api.post<{ success: boolean; admin: AdminUser; token: string }>(
       '/api/auth/admin/login',
       { code, password }
     );
@@ -114,7 +120,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       };
     }
     
-    if (!result.data?.admin || !result.data?.success) {
+    if (!result.data?.admin || !result.data?.success || !result.data?.token) {
       return {
         success: false,
         message: 'Invalid response from server'
@@ -122,20 +128,21 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     }
     
     try {
-      // Session-based auth - no token needed, cookies handle it
-      // Just save admin data for local state
+      // Save token and admin data
       if (Platform.OS === 'web') {
+        localStorage.setItem('admin_token', result.data.token);
         localStorage.setItem('admin_data', JSON.stringify(result.data.admin));
-        localStorage.setItem('admin_logged_in', 'true');
       } else {
+        await SecureStore.setItemAsync('admin_token', result.data.token);
         await SecureStore.setItemAsync('admin_data', JSON.stringify(result.data.admin));
-        await SecureStore.setItemAsync('admin_logged_in', 'true');
       }
       
-      setToken('session'); // Placeholder - actual auth is via cookies
+      // Set token in API client for subsequent requests
+      setAuthToken(result.data.token);
+      setToken(result.data.token);
       setAdmin(result.data.admin);
       
-      console.log('[AdminAuth] Login successful');
+      console.log('[AdminAuth] Login successful, token saved');
       return { success: true };
     } catch (error) {
       console.error('[AdminAuth] Error saving auth:', error);
@@ -146,19 +153,20 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     console.log('[AdminAuth] Logging out');
     try {
-      // Call backend logout to destroy session
-      await api.post('/api/auth/admin/logout', {});
+      // Call backend logout (optional - tokens are stateless)
+      await authenticatedApi.post('/api/auth/admin/logout', {});
       
       if (Platform.OS === 'web') {
-        localStorage.removeItem('admin_logged_in');
+        localStorage.removeItem('admin_token');
         localStorage.removeItem('admin_data');
       } else {
-        await SecureStore.deleteItemAsync('admin_logged_in');
+        await SecureStore.deleteItemAsync('admin_token');
         await SecureStore.deleteItemAsync('admin_data');
       }
     } catch (error) {
       console.error('[AdminAuth] Error during logout:', error);
     } finally {
+      setAuthToken(null);
       setToken(null);
       setAdmin(null);
       console.log('[AdminAuth] Logout successful');
@@ -173,7 +181,7 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
     
     console.log('[AdminAuth] Refreshing admin data');
     
-    const result = await api.get<AdminUser>('/api/auth/admin/me');
+    const result = await authenticatedApi.get<{ admin: AdminUser }>('/api/auth/admin/me');
     
     if (result.error) {
       console.error('[AdminAuth] Failed to refresh admin data:', result.error);
@@ -183,12 +191,12 @@ export function AdminAuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     
-    if (result.data) {
-      setAdmin(result.data);
+    if (result.data?.admin) {
+      setAdmin(result.data.admin);
       if (Platform.OS === 'web') {
-        localStorage.setItem('admin_data', JSON.stringify(result.data));
+        localStorage.setItem('admin_data', JSON.stringify(result.data.admin));
       } else {
-        await SecureStore.setItemAsync('admin_data', JSON.stringify(result.data));
+        await SecureStore.setItemAsync('admin_data', JSON.stringify(result.data.admin));
       }
       console.log('[AdminAuth] Admin data refreshed successfully');
     }

@@ -367,7 +367,7 @@ if (__DEV__) {
 }
 
 // ============================================================================
-// API CLIENT - Session-based authentication with cookies
+// API CLIENT - Bearer token authentication with session fallback
 // ============================================================================
 
 const BACKEND_URL = Constants.expoConfig?.extra?.backendUrl;
@@ -378,10 +378,23 @@ interface ApiResponse<T> {
   status?: number;
 }
 
+// Global token storage for authenticated requests
+let authToken: string | null = null;
+
+export function setAuthToken(token: string | null) {
+  authToken = token;
+  console.log('[API] Auth token', token ? 'set' : 'cleared');
+}
+
+export function getAuthToken(): string | null {
+  return authToken;
+}
+
 async function makeRequest<T>(
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
-  data?: any
+  data?: any,
+  useAuth: boolean = false
 ): Promise<ApiResponse<T>> {
   if (!BACKEND_URL) {
     console.error('[API] Backend URL not configured in app.json');
@@ -390,17 +403,23 @@ async function makeRequest<T>(
 
   const url = `${BACKEND_URL}${path}`;
   
-  console.log(`[API] ${method} ${url}`);
+  console.log(`[API] ${method} ${url}${useAuth ? ' (authenticated)' : ''}`);
   if (data) {
     console.log(`[API] Request body:`, JSON.stringify(data).substring(0, 200));
   }
   
   const headers: HeadersInit = {};
   
+  // Add Bearer token for authenticated requests
+  if (useAuth && authToken) {
+    headers['Authorization'] = `Bearer ${authToken}`;
+    console.log('[API] Added Authorization header');
+  }
+  
   const config: RequestInit = {
     method,
     headers,
-    credentials: 'include', // Crucial for sending session cookies
+    credentials: 'include', // Keep for session fallback (web compatibility)
   };
 
   // Only add Content-Type and body for methods that support it
@@ -412,12 +431,6 @@ async function makeRequest<T>(
   try {
     const response = await fetch(url, config);
     console.log(`[API] Response status: ${response.status}`);
-    
-    // Log response headers for debugging (especially Set-Cookie)
-    const setCookie = response.headers.get('set-cookie');
-    if (setCookie) {
-      console.log(`[API] Set-Cookie header present`);
-    }
 
     // Handle 204 No Content
     if (response.status === 204) {
@@ -466,10 +479,20 @@ async function makeRequest<T>(
   }
 }
 
+// Public API (no authentication)
 export const api = {
   get: <T>(path: string) => makeRequest<T>('GET', path),
   post: <T>(path: string, data?: any) => makeRequest<T>('POST', path, data),
   put: <T>(path: string, data: any) => makeRequest<T>('PUT', path, data),
   patch: <T>(path: string, data: any) => makeRequest<T>('PATCH', path, data),
   delete: <T>(path: string) => makeRequest<T>('DELETE', path),
+};
+
+// Authenticated API (includes Bearer token)
+export const authenticatedApi = {
+  get: <T>(path: string) => makeRequest<T>('GET', path, undefined, true),
+  post: <T>(path: string, data?: any) => makeRequest<T>('POST', path, data, true),
+  put: <T>(path: string, data: any) => makeRequest<T>('PUT', path, data, true),
+  patch: <T>(path: string, data: any) => makeRequest<T>('PATCH', path, data, true),
+  delete: <T>(path: string) => makeRequest<T>('DELETE', path, undefined, true),
 };

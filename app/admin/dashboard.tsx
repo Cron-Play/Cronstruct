@@ -34,15 +34,15 @@ export default function AdminDashboardScreen() {
     setLoading(true);
     
     try {
-      const { api } = await import('@/utils/errorLogger');
+      const { authenticatedApi } = await import('@/utils/errorLogger');
 
-      // Fetch dashboard stats from multiple endpoints (session-based auth via cookies)
+      // Fetch dashboard stats from multiple endpoints (Bearer token authentication)
       const [propertiesResult, tenantsResult, invoicesResult, paymentsResult, documentsResult] = await Promise.all([
-        api.get<any[]>('/api/admin/properties'),
-        api.get<any[]>('/api/admin/tenants'),
-        api.get<any[]>('/api/admin/invoices'),
-        api.get<any[]>('/api/admin/payments'),
-        api.get<any[]>('/api/admin/proof-of-residence'),
+        authenticatedApi.get<any[]>('/api/admin/properties'),
+        authenticatedApi.get<any[]>('/api/admin/tenants'),
+        authenticatedApi.get<any[]>('/api/admin/invoices'),
+        authenticatedApi.get<any[]>('/api/admin/payments'),
+        authenticatedApi.get<any[]>('/api/admin/proof-of-residence'),
       ]);
 
       // Calculate stats from the responses
