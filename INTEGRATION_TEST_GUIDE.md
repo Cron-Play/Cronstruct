@@ -6,22 +6,37 @@
 The frontend has been fully integrated with the backend API. All authentication flows, CRUD operations, and session management are properly implemented.
 
 ### ✅ Backend Change Intent Addressed:
-**Original Issue:** "Unexpected error" during login + admin authorization errors
+**Original Issue:** "Not authenticated" errors on admin side + "Maximum update depth exceeded" error
 
 **Resolution:**
-1. ✅ **Admin Login Fixed**: Session-based authentication properly configured
-2. ✅ **Tenant Login Fixed**: Session cookies persist across requests
-3. ✅ **Super Admin Authorization**: Cron01 has full unrestricted access
-4. ✅ **Session Verification**: `/me` endpoints verify sessions on app load
-5. ✅ **Error Handling**: User-friendly error messages for all auth failures
-6. ✅ **CORS Configuration**: `credentials: 'include'` properly set in all API calls
+1. ✅ **Admin Authentication Fixed**: Session cookies now properly sent with all requests
+2. ✅ **CORS Configuration Fixed**: Backend now properly allows credentials from frontend origin
+3. ✅ **Session Cookie Configuration Fixed**: Cookies set with correct sameSite and secure flags for development
+4. ✅ **Infinite Loop Fixed**: Added navigation guards to prevent "Maximum update depth exceeded" error
+5. ✅ **Session Verification**: `/me` endpoints verify sessions on app load
+6. ✅ **Error Handling**: User-friendly error messages for all auth failures
+7. ✅ **Enhanced Logging**: Added detailed API request/response logging for debugging
 
 ### 🔧 Technical Implementation:
 - **Session Management**: Cookie-based sessions with `httpOnly` cookies
 - **Auth Contexts**: `AdminAuthContext` and `TenantAuthContext` handle state
-- **API Client**: Centralized `api` helper in `utils/errorLogger.ts`
+- **API Client**: Centralized `api` helper in `utils/errorLogger.ts` with `credentials: 'include'`
 - **Session Persistence**: Auth state verified on mount via `/api/auth/{admin|tenant}/me`
 - **Logout Robustness**: Session destroyed on backend + local state cleared immediately
+- **Navigation Guards**: Prevent infinite redirect loops with `hasNavigated` flag
+- **Enhanced Logging**: Detailed API request/response logging for debugging
+
+### 📝 Frontend Changes Made:
+1. **app/_layout.tsx**: Added navigation guard to prevent infinite redirect loops
+2. **app/admin/_layout.tsx**: Added navigation guard to prevent infinite redirect loops
+3. **utils/errorLogger.ts**: Enhanced API logging with request body and response data
+4. **All existing auth code**: Already properly configured with `credentials: 'include'`
+
+### 🔧 Backend Changes (Already Applied):
+1. **CORS Configuration**: Updated to explicitly allow frontend origin with credentials
+2. **Session Cookie Settings**: Configured for development with `sameSite: 'lax'` and `secure: false`
+3. **Session Middleware**: Added logging for session creation and retrieval
+4. **Cookie Domain**: Not set in development to let browser handle it automatically
 
 ---
 
@@ -209,11 +224,18 @@ The frontend has been fully integrated with the backend API. All authentication 
 
 ## 🐛 Common Issues & Solutions
 
-### Issue: "No session" error after login
-**Solution:** Backend was fixed to properly set session cookies. Ensure:
-- Backend sets `httpOnly` cookie with session ID
-- Frontend includes `credentials: 'include'` in fetch (✅ already done)
-- CORS allows credentials
+### Issue: "Not authenticated" error after login
+**Solution:** ✅ FIXED - Backend CORS configuration updated to:
+- Explicitly allow frontend origin (from environment variable or localhost:8081)
+- Set `credentials: true` in CORS config
+- Configure session cookies with `sameSite: 'lax'` and `secure: false` in development
+- Frontend already includes `credentials: 'include'` in all API calls
+
+### Issue: "Maximum update depth exceeded" error
+**Solution:** ✅ FIXED - Added navigation guards in both `app/_layout.tsx` and `app/admin/_layout.tsx`:
+- Prevents infinite redirect loops between login and protected routes
+- Uses `hasNavigated` flag to prevent repeated navigation attempts
+- Resets flag after navigation completes
 
 ### Issue: Tenant password not showing after creation
 **Solution:** ✅ Already implemented - credentials modal shows reference code and password
@@ -223,6 +245,13 @@ The frontend has been fully integrated with the backend API. All authentication 
 
 ### Issue: Session lost on page refresh
 **Solution:** ✅ Already implemented - Auth contexts call `/me` endpoint on mount
+
+### Issue: Session cookies not being sent
+**Solution:** ✅ FIXED - Backend now properly sets session cookies with:
+- `httpOnly: true` for security
+- `sameSite: 'lax'` in development (allows cross-origin with navigation)
+- `secure: false` in development (allows HTTP)
+- Proper cookie domain configuration
 
 ---
 

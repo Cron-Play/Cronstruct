@@ -9,6 +9,7 @@ function AdminNavigator() {
   const { admin, isLoading } = useAdminAuth();
   const router = useRouter();
   const segments = useSegments();
+  const [hasNavigated, setHasNavigated] = React.useState(false);
 
   useEffect(() => {
     if (isLoading) return;
@@ -24,16 +25,24 @@ function AdminNavigator() {
     });
 
     // Only redirect if not authenticated AND trying to access protected routes (not login)
-    if (!admin && inAdminGroup && !onLoginScreen) {
+    if (!admin && inAdminGroup && !onLoginScreen && !hasNavigated) {
       console.log('[AdminNavigator] Not authenticated, redirecting to login');
+      setHasNavigated(true);
       router.replace('/admin/login');
     } 
     // Only redirect to dashboard if authenticated AND on login screen
-    else if (admin && inAdminGroup && onLoginScreen) {
+    else if (admin && inAdminGroup && onLoginScreen && !hasNavigated) {
       console.log('[AdminNavigator] Already authenticated, redirecting to dashboard');
+      setHasNavigated(true);
       router.replace('/admin/dashboard');
     }
-  }, [admin, isLoading, segments]);
+    
+    // Reset navigation flag when segments change
+    if (hasNavigated) {
+      const timer = setTimeout(() => setHasNavigated(false), 100);
+      return () => clearTimeout(timer);
+    }
+  }, [admin, isLoading, segments, hasNavigated]);
 
   if (isLoading) {
     return (

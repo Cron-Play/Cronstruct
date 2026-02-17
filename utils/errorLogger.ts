@@ -391,6 +391,9 @@ async function makeRequest<T>(
   const url = `${BACKEND_URL}${path}`;
   
   console.log(`[API] ${method} ${url}`);
+  if (data) {
+    console.log(`[API] Request body:`, JSON.stringify(data).substring(0, 200));
+  }
   
   const headers: HeadersInit = {};
   
@@ -409,6 +412,12 @@ async function makeRequest<T>(
   try {
     const response = await fetch(url, config);
     console.log(`[API] Response status: ${response.status}`);
+    
+    // Log response headers for debugging (especially Set-Cookie)
+    const setCookie = response.headers.get('set-cookie');
+    if (setCookie) {
+      console.log(`[API] Set-Cookie header present`);
+    }
 
     // Handle 204 No Content
     if (response.status === 204) {
@@ -421,6 +430,7 @@ async function makeRequest<T>(
     
     if (contentType && contentType.includes('application/json')) {
       responseData = await response.json();
+      console.log(`[API] Response data:`, JSON.stringify(responseData).substring(0, 200));
     } else {
       // Non-JSON response (e.g., HTML error page)
       const text = await response.text();

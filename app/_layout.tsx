@@ -32,6 +32,7 @@ function RootNavigator() {
   const { tenant, isLoading } = useTenantAuth();
   const segments = useSegments();
   const router = useRouter();
+  const [hasNavigated, setHasNavigated] = React.useState(false);
 
   useEffect(() => {
     if (isLoading) return;
@@ -56,16 +57,24 @@ function RootNavigator() {
     }
 
     // Redirect to login if not authenticated and trying to access protected tenant routes
-    if (!tenant && inTabsGroup) {
+    if (!tenant && inTabsGroup && !hasNavigated) {
       console.log('[Navigation] Not authenticated, redirecting to login');
+      setHasNavigated(true);
       router.replace('/login');
     } 
     // Redirect to app if authenticated and on login screen
-    else if (tenant && inAuthGroup) {
+    else if (tenant && inAuthGroup && !hasNavigated) {
       console.log('[Navigation] Authenticated, redirecting to app');
+      setHasNavigated(true);
       router.replace('/(tabs)/(home)/');
     }
-  }, [tenant, isLoading, segments]);
+    
+    // Reset navigation flag when segments change
+    if (hasNavigated) {
+      const timer = setTimeout(() => setHasNavigated(false), 100);
+      return () => clearTimeout(timer);
+    }
+  }, [tenant, isLoading, segments, hasNavigated]);
 
   if (isLoading) {
     return (
