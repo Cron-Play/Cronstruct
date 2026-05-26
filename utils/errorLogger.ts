@@ -1,12 +1,11 @@
-
 // Global error logging for runtime errors
-// Captures console.log/warn/error and sends to Natively server for AI debugging
-
-// Declare __DEV__ global (React Native global for development mode detection)
-declare const __DEV__: boolean;
+// Captures console.log/warn/error and sends to Newly server for AI debugging
 
 import { Platform } from "react-native";
 import Constants from "expo-constants";
+
+// Declare __DEV__ global (React Native global for development mode detection)
+declare const __DEV__: boolean;
 
 // Simple debouncing to prevent duplicate logs
 const recentLogs: { [key: string]: boolean } = {};
@@ -26,7 +25,7 @@ const shouldMuteMessage = (message: string): boolean => {
 };
 
 // Queue for batching logs
-let logQueue: Array<{ level: string; message: string; source: string; timestamp: string; platform: string }> = [];
+let logQueue: { level: string; message: string; source: string; timestamp: string; platform: string }[] = [];
 let flushTimeout: ReturnType<typeof setTimeout> | null = null;
 const FLUSH_INTERVAL = 500; // Flush every 500ms
 
@@ -118,7 +117,7 @@ const flushLogs = async () => {
           fetchErrorLogged = true;
           // Use a different method to avoid recursion - write directly without going through our intercept
           if (typeof window !== 'undefined' && window.console) {
-            (window.console as any).__proto__.log.call(console, '[Natively] Fetch error (will not repeat):', e.message || e);
+            (window.console as any).__proto__.log.call(console, '[Newly] Fetch error (will not repeat):', e.message || e);
           }
         }
       });
@@ -182,40 +181,6 @@ const sendErrorToParent = (level: string, message: string, data: any) => {
   }
 };
 
-// Function to extract meaningful source location from stack trace
-const extractSourceLocation = (stack: string): string => {
-  if (!stack) return '';
-
-  // Look for various patterns in the stack trace
-  const patterns = [
-    // Pattern for app files: app/filename.tsx:line:column
-    /at .+\/(app\/[^:)]+):(\d+):(\d+)/,
-    // Pattern for components: components/filename.tsx:line:column
-    /at .+\/(components\/[^:)]+):(\d+):(\d+)/,
-    // Pattern for any .tsx/.ts files
-    /at .+\/([^/]+\.tsx?):(\d+):(\d+)/,
-    // Pattern for bundle files with source maps
-    /at .+\/([^/]+\.bundle[^:]*):(\d+):(\d+)/,
-    // Pattern for any JavaScript file
-    /at .+\/([^/\s:)]+\.[jt]sx?):(\d+):(\d+)/
-  ];
-
-  for (const pattern of patterns) {
-    const match = stack.match(pattern);
-    if (match) {
-      return `${match[1]}:${match[2]}:${match[3]}`;
-    }
-  }
-
-  // If no specific pattern matches, try to find any file reference
-  const fileMatch = stack.match(/at .+\/([^/\s:)]+\.[jt]sx?):(\d+)/);
-  if (fileMatch) {
-    return `${fileMatch[1]}:${fileMatch[2]}`;
-  }
-
-  return '';
-};
-
 // Function to get caller information from stack trace
 const getCallerInfo = (): string => {
   const stack = new Error().stack || '';
@@ -275,6 +240,53 @@ const stringifyArgs = (args: any[]): string => {
   }).join(' ');
 };
 
+// Auto-reconnect to Metro when it disconnects.
+// Only reloads if the bundle compiles successfully (not 500).
+// This prevents wiping Metro's error overlay when there's a compile error.
+let _reconnectPoll: ReturnType<typeof setInterval> | null = null;
+
+const attemptMetroReconnect = () => {
+  if (_reconnectPoll) return;
+
+  let attempts = 0;
+  const MAX_ATTEMPTS = 10;
+
+  _reconnectPoll = setInterval(async () => {
+    attempts++;
+
+    if (attempts > MAX_ATTEMPTS) {
+      clearInterval(_reconnectPoll!);
+      _reconnectPoll = null;
+      return;
+    }
+
+    try {
+      if (typeof window === 'undefined') return;
+      const origin = window.location.origin;
+
+      const bundleUrl = `${origin}/index.ts.bundle?platform=web&dev=true`;
+      const res = await fetch(bundleUrl, { method: 'HEAD' });
+
+      if (res.ok) {
+        // Bundle compiles fine — app is still running, just lost HMR.
+        // Don't reload (reloading causes white screen flashes).
+        // Metro will reconnect HMR on its own.
+        clearInterval(_reconnectPoll!);
+        _reconnectPoll = null;
+      } else if (res.status === 500) {
+        // Compile error — reload so metro.config.js error UI takes over
+        // (it has its own auto-recovery polling for when the error is fixed).
+        clearInterval(_reconnectPoll!);
+        _reconnectPoll = null;
+        window.location.reload();
+      }
+      // Other non-OK statuses (502, 503, etc.) are transient — keep polling
+    } catch {
+      // Network error — Metro is down, keep polling
+    }
+  }, 2000);
+};
+
 export const setupErrorLogging = () => {
   // Don't initialize in production builds - no need for log forwarding
   if (!__DEV__) {
@@ -288,9 +300,9 @@ export const setupErrorLogging = () => {
 
   // Log initialization info using original console (not intercepted)
   const logServerUrl = getLogServerUrl();
-  originalConsoleLog('[Natively] Setting up error logging...');
-  originalConsoleLog('[Natively] Log server URL:', logServerUrl || 'NOT AVAILABLE');
-  originalConsoleLog('[Natively] Platform:', Platform.OS);
+  originalConsoleLog('[Newly] Setting up error logging...');
+  originalConsoleLog('[Newly] Log server URL:', logServerUrl || 'NOT AVAILABLE');
+  originalConsoleLog('[Newly] Platform:', Platform.OS);
 
   // Override console.log to capture and send to server
   console.log = (...args: any[]) => {
@@ -314,6 +326,11 @@ export const setupErrorLogging = () => {
 
     const source = getCallerInfo();
     queueLog('warn', message, source);
+
+    // Auto-reconnect when Metro disconnects (only reloads if bundle compiles)
+    if (message.includes('Disconnected from Metro')) {
+      attemptMetroReconnect();
+    }
   };
 
   // Override console.error to capture and send to server
@@ -366,133 +383,119 @@ if (__DEV__) {
   setupErrorLogging();
 }
 
-// ============================================================================
-// API CLIENT - Bearer token authentication with session fallback
-// ============================================================================
-
-const BACKEND_URL = Constants.expoConfig?.extra?.backendUrl;
-
-interface ApiResponse<T> {
-  data?: T;
-  error?: string;
-  status?: number;
-}
-
-// Global token storage for authenticated requests
-let authToken: string | null = null;
-
-export function setAuthToken(token: string | null) {
-  authToken = token;
-  console.log('[API] Auth token', token ? 'set' : 'cleared');
-}
-
-export function getAuthToken(): string | null {
-  return authToken;
-}
-
-async function makeRequest<T>(
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-  path: string,
-  data?: any,
-  useAuth: boolean = false
-): Promise<ApiResponse<T>> {
-  if (!BACKEND_URL) {
-    console.error('[API] Backend URL not configured in app.json');
-    return { error: 'Backend URL not configured' };
+// ─── API Utilities ────────────────────────────────────────────────────────────
+// Shared base URL resolution
+const getBaseUrl = (): string => {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    return window.location.origin;
   }
-
-  const url = `${BACKEND_URL}${path}`;
-  
-  console.log(`[API] ${method} ${url}${useAuth ? ' (authenticated)' : ''}`);
-  if (data) {
-    console.log(`[API] Request body:`, JSON.stringify(data).substring(0, 200));
-  }
-  
-  const headers: HeadersInit = {};
-  
-  // Add Bearer token for authenticated requests
-  if (useAuth && authToken) {
-    headers['Authorization'] = `Bearer ${authToken}`;
-    console.log('[API] Added Authorization header');
-  }
-  
-  const config: RequestInit = {
-    method,
-    headers,
-    credentials: 'include', // Keep for session fallback (web compatibility)
-  };
-
-  // Only add Content-Type and body for methods that support it
-  if (data && (method === 'POST' || method === 'PUT' || method === 'PATCH')) {
-    headers['Content-Type'] = 'application/json';
-    config.body = JSON.stringify(data);
-  }
-
+  // For native, use the Expo dev server URL
   try {
-    const response = await fetch(url, config);
-    console.log(`[API] Response status: ${response.status}`);
-
-    // Handle 204 No Content
-    if (response.status === 204) {
-      return { data: {} as T, status: 204 };
-    }
-
-    // Try to parse JSON response
-    let responseData: any;
-    const contentType = response.headers.get('content-type');
-    
-    if (contentType && contentType.includes('application/json')) {
-      responseData = await response.json();
-      console.log(`[API] Response data:`, JSON.stringify(responseData).substring(0, 200));
-    } else {
-      // Non-JSON response (e.g., HTML error page)
-      const text = await response.text();
-      console.error(`[API] Non-JSON response: ${text.substring(0, 200)}`);
-      
-      if (!response.ok) {
-        return {
-          error: `Server error: ${response.statusText || 'Unknown error'}`,
-          status: response.status
-        };
+    const experienceUrl = (Constants as any).experienceUrl;
+    if (experienceUrl) {
+      let baseUrl = experienceUrl
+        .replace('exp://', 'https://')
+        .split('/')[0] + '//' + experienceUrl.replace('exp://', '').split('/')[0];
+      if (baseUrl.includes('192.168.') || baseUrl.includes('10.') || baseUrl.includes('localhost')) {
+        baseUrl = baseUrl.replace('https://', 'http://');
       }
-      
-      responseData = text;
+      return baseUrl.replace('/natively-logs', '');
     }
-
-    if (!response.ok) {
-      const errorMessage = responseData?.message || responseData?.error || response.statusText || 'Request failed';
-      console.error(`[API] Error: ${response.status} - ${errorMessage}`);
-      return {
-        error: errorMessage,
-        status: response.status
-      };
+    const hostUri = Constants.expoConfig?.hostUri || (Constants as any).manifest?.hostUri;
+    if (hostUri) {
+      const protocol = hostUri.includes('ngrok') || hostUri.includes('.io') ? 'https' : 'http';
+      return `${protocol}://${hostUri.split('/')[0]}`;
     }
-
-    console.log('[API] Success');
-    return { data: responseData, status: response.status };
-  } catch (error: any) {
-    console.error(`[API] Fetch error: ${error.message}`);
-    return {
-      error: error.message || 'Network request failed',
-      status: 0
-    };
+  } catch (_e) {
+    // ignore
   }
-}
-
-// Public API (no authentication)
-export const api = {
-  get: <T>(path: string) => makeRequest<T>('GET', path),
-  post: <T>(path: string, data?: any) => makeRequest<T>('POST', path, data),
-  put: <T>(path: string, data: any) => makeRequest<T>('PUT', path, data),
-  patch: <T>(path: string, data: any) => makeRequest<T>('PATCH', path, data),
-  delete: <T>(path: string) => makeRequest<T>('DELETE', path),
+  return '';
 };
 
-// Authenticated API (includes Bearer token)
+interface ApiResponse<T> {
+  data: T | null;
+  error: string | null;
+  status: number;
+}
+
+async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<ApiResponse<T>> {
+  const base = getBaseUrl();
+  const url = `${base}${path}`;
+  try {
+    const res = await fetch(url, {
+      ...options,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers || {}),
+      },
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      return { data: null, error: text || `HTTP ${res.status}`, status: res.status };
+    }
+    const data = await res.json() as T;
+    return { data, error: null, status: res.status };
+  } catch (err: any) {
+    return { data: null, error: err?.message || String(err), status: 0 };
+  }
+}
+
+// Tenant API — uses session cookies (credentials: 'include')
+export const api = {
+  get: <T>(path: string) => apiFetch<T>(path, { method: 'GET' }),
+  post: <T>(path: string, body?: unknown) =>
+    apiFetch<T>(path, { method: 'POST', body: JSON.stringify(body) }),
+  patch: <T>(path: string, body?: unknown) =>
+    apiFetch<T>(path, { method: 'PATCH', body: JSON.stringify(body) }),
+  delete: <T>(path: string) => apiFetch<T>(path, { method: 'DELETE' }),
+};
+
+// Stored admin JWT token
+let _adminToken: string | null = null;
+
+export const setAuthToken = (token: string | null) => {
+  _adminToken = token;
+};
+
+async function authenticatedFetch<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<ApiResponse<T>> {
+  const base = getBaseUrl();
+  const url = `${base}${path}`;
+  try {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...(options.headers as Record<string, string> || {}),
+    };
+    if (_adminToken) {
+      headers['Authorization'] = `Bearer ${_adminToken}`;
+    }
+    const res = await fetch(url, {
+      ...options,
+      headers,
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      return { data: null, error: text || `HTTP ${res.status}`, status: res.status };
+    }
+    const data = await res.json() as T;
+    return { data, error: null, status: res.status };
+  } catch (err: any) {
+    return { data: null, error: err?.message || String(err), status: 0 };
+  }
+}
+
+// Admin API — uses Bearer JWT token
 export const authenticatedApi = {
-  get: <T>(path: string) => makeRequest<T>('GET', path, undefined, true),
-  post: <T>(path: string, data?: any) => makeRequest<T>('POST', path, data, true),
-  put: <T>(path: string, data: any) => makeRequest<T>('PUT', path, data, true),
-  patch: <T>(path: string, data: any) => makeRequest<T>('PATCH', path, data, true),
-  delete: <T>(path: string) => makeRequest<T>('DELETE', path, undefined, true),
+  get: <T>(path: string) => authenticatedFetch<T>(path, { method: 'GET' }),
+  post: <T>(path: string, body?: unknown) =>
+    authenticatedFetch<T>(path, { method: 'POST', body: JSON.stringify(body) }),
+  patch: <T>(path: string, body?: unknown) =>
+    authenticatedFetch<T>(path, { method: 'PATCH', body: JSON.stringify(body) }),
+  delete: <T>(path: string) => authenticatedFetch<T>(path, { method: 'DELETE' }),
 };

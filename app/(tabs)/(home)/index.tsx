@@ -7,6 +7,14 @@ import { colors } from "@/styles/commonStyles";
 import { IconSymbol } from "@/components/IconSymbol";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+interface RecentDocument {
+  id: string;
+  category: string;
+  title: string;
+  createdAt: string;
+  signedUrl: string;
+}
+
 // Type definitions for API responses
 export interface LeaseInfo {
   propertyAddress: string;
@@ -39,11 +47,13 @@ export default function HomeScreen() {
   const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [recentDocs, setRecentDocs] = useState<RecentDocument[]>([]);
 
   useEffect(() => {
     if (!authLoading && tenant && token) {
       console.log('Dashboard mounted, loading data for tenant:', tenant.name);
       loadDashboardData();
+      loadRecentDocuments();
     }
   }, [authLoading, tenant, token]);
 
@@ -80,10 +90,25 @@ export default function HomeScreen() {
     }
   };
 
+  const loadRecentDocuments = async () => {
+    console.log('[TenantHome] Loading recent documents');
+    try {
+      const { api } = await import('@/utils/errorLogger');
+      const result = await api.get<RecentDocument[]>('/api/tenant/documents?limit=3');
+      if (!result.error && result.data) {
+        setRecentDocs(result.data.slice(0, 3));
+        console.log('[TenantHome] Loaded', result.data.length, 'recent documents');
+      }
+    } catch (err) {
+      console.error('[TenantHome] Error loading recent documents:', err);
+    }
+  };
+
   const onRefresh = () => {
     console.log('User pulled to refresh');
     setRefreshing(true);
     loadDashboardData();
+    loadRecentDocuments();
   };
 
   const formatCurrency = (amount: number): string => {
@@ -280,6 +305,49 @@ export default function HomeScreen() {
             );
           })}
         </View>
+
+        {/* Recent Documents */}
+        {recentDocs.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>Recent Documents</Text>
+              <TouchableOpacity onPress={() => {
+                console.log('[TenantHome] View all documents tapped');
+                router.push('/(tabs)/documents');
+              }}>
+                <Text style={styles.sectionLink}>View all</Text>
+              </TouchableOpacity>
+            </View>
+            {recentDocs.map(doc => {
+              const docCategoryLabel = doc.category === 'lease_agreement' ? 'Lease'
+                : doc.category === 'invoice' ? 'Invoice'
+                : doc.category === 'proof_of_residence' ? 'Proof'
+                : 'Other';
+              const docDate = new Date(doc.createdAt).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric' });
+              return (
+                <TouchableOpacity
+                  key={doc.id}
+                  style={styles.recentDocCard}
+                  onPress={() => {
+                    console.log('[TenantHome] Recent document tapped:', doc.id);
+                    router.push('/(tabs)/documents');
+                  }}
+                >
+                  <View style={styles.recentDocIcon}>
+                    <IconSymbol ios_icon_name="doc.text" android_material_icon_name="description" size={20} color={colors.primary} />
+                  </View>
+                  <View style={styles.recentDocInfo}>
+                    <Text style={styles.recentDocTitle} numberOfLines={1}>{doc.title}</Text>
+                    <Text style={styles.recentDocDate}>{docDate}</Text>
+                  </View>
+                  <View style={styles.recentDocBadge}>
+                    <Text style={styles.recentDocBadgeText}>{docCategoryLabel}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
 
         {/* Quick Actions */}
         <View style={styles.section}>
@@ -566,5 +634,60 @@ const styles = StyleSheet.create({
     color: colors.text,
     marginTop: 8,
     textAlign: 'center',
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  sectionLink: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.primary,
+  },
+  recentDocCard: {
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  recentDocIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: `${colors.primary}20`,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  recentDocInfo: {
+    flex: 1,
+  },
+  recentDocTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.text,
+    marginBottom: 2,
+  },
+  recentDocDate: {
+    fontSize: 13,
+    color: colors.textSecondary,
+  },
+  recentDocBadge: {
+    backgroundColor: `${colors.primary}20`,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    marginLeft: 8,
+  },
+  recentDocBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.primary,
   },
 });

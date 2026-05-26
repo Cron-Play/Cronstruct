@@ -189,6 +189,14 @@ export default function AdminDashboardScreen() {
                 <Text style={styles.actionLabel}>Documents</Text>
               </TouchableOpacity>
 
+              <TouchableOpacity style={styles.actionCard} onPress={() => {
+                console.log('[AdminDashboard] Manage Documents tile pressed');
+                router.push('/admin/documents/manage');
+              }}>
+                <IconSymbol ios_icon_name="arrow.up.doc" android_material_icon_name="upload-file" size={28} color={colors.primary} />
+                <Text style={styles.actionLabel}>Manage Documents</Text>
+              </TouchableOpacity>
+
               <TouchableOpacity style={styles.actionCard} onPress={() => router.push('/admin/reports')}>
                 <IconSymbol ios_icon_name="chart.bar.doc.horizontal" android_material_icon_name="assessment" size={28} color={colors.primary} />
                 <Text style={styles.actionLabel}>Reports</Text>

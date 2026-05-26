@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "CronStruct Tenant",
-    "slug": "CronStruct Tenant",
+    "slug": "cronstruct-tenant",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/natively-dark.png",
@@ -36,7 +36,7 @@
       "expo-router",
       "expo-web-browser"
     ],
-    "scheme": "CronStruct Tenant",
+    "scheme": "cronstructtenant",
     "experiments": {
       "typedRoutes": true
     },
